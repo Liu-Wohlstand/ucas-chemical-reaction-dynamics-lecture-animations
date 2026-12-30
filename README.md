@@ -1,2 +1,6 @@
-# ucas-chemical-reaction-dynamics-lecture-animations
-中国科学院大学（国科大）化学反应动力学课程HTML交互式讲解动画：反应速率、势能面、RRKM、Marcus电子转移、飞秒过渡态光谱、酶催化等 | UCAS Chemical Reaction Dynamics interactive HTML animations
+# 中国科学院大学（国科大）化学反应动力学——HTML 交互式讲解动画
+
+**课程**：中国科学院大学（UCAS）化学反应动力学
+**关键词**：化学反应动力学、化学动力学、国科大、中国科学院大学、UCAS、势能面、反应速率、RRKM、Marcus 电子转移、飞秒过渡态光谱 FTS、酶催化、对峙反应、平行反应、连续反应、刚球碰撞、软球碰撞、Jacobi 坐标、碰撞参数 b、约化质量 μ、稳态近似、米氏方程、抑制类型、表观活化能。
+
+由课程学习过程中整理的 HTML 交互动画，直接双击或通过 GitHub Pages 打开。
