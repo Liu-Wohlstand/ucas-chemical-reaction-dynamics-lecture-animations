@@ -1,0 +1,258 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>起始态的选择：b、φ、θ_C</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 12px; text-align: center; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; }
+  .controls {
+    margin-top: 14px; display:flex; gap:18px; align-items:center; flex-wrap: wrap;
+    background:#fff; padding:10px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:14px; color:#2a3a55;
+  }
+  input[type=range] { width: 170px; accent-color:#2f5fd0; }
+  .val { font-variant-numeric: tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>起始态的选择</h1>
+<div class="sub">Z 轴沿初始相对速度 u<sub>0</sub>；b 是 A 到 Z 轴的垂直距离；φ 是方位角；θ<sub>C</sub> 是 BC 轴与 Z 轴的夹角。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <label>b = <span class="val" id="bval">0.80</span></label>
+  <input id="bslider" type="range" min="0" max="2.0" step="0.01" value="0.8">
+  <label>θ<sub>C</sub> = <span class="val" id="tval">60°</span></label>
+  <input id="tslider" type="range" min="0" max="180" step="1" value="60">
+  <label>φ = <span class="val" id="fval">30°</span></label>
+  <input id="fslider" type="range" min="0" max="360" step="1" value="30">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1000, H = 900;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR;
+cv.height = H * DPR;
+cv.style.width = W + 'px';
+cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+let bVal = 0.8;
+let thetaC = 60;
+let phi = 30;
+
+const r0 = 1.5;       // BC bond length
+const L = 3.2;        // A distance along -Z
+
+// isometric projection: Z up, Y right, X down-left
+const cx = 500, cy = 520, s = 95;
+function P(x, y, z) {
+  return [cx + (y - 0.55*x)*s, cy - (z - 0.30*x)*s];
+}
+
+function line(p1, p2, color, width, dash) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function arrow(p1, p2, color, width, head) {
+  line(p1, p2, color, width);
+  const ang = Math.atan2(p2[1]-p1[1], p2[0]-p1[0]);
+  ctx.save(); ctx.translate(p2[0], p2[1]); ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-head, head*0.45); ctx.lineTo(-head, -head*0.45);
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.restore();
+}
+
+function ball(p, color, r, name, dx, dy) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  if (name) {
+    ctx.fillStyle = color;
+    ctx.font = '600 16px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(name, p[0]+(dx||0), p[1]+(dy||0));
+  }
+}
+
+function label(p, text, color, dx, dy, font) {
+  ctx.fillStyle = color;
+  ctx.font = font || '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, p[0]+dx, p[1]+dy);
+}
+
+// 3D arc: points on a cone/sphere around origin
+function arc3(r, startAng, endAng, axis, n=40) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const a = startAng + (endAng - startAng) * i / n;
+    let v;
+    if (axis === 'z') {
+      // arc in a plane containing Z and a direction
+      v = [r*Math.sin(a)*Math.cos(phi*Math.PI/180), r*Math.sin(a)*Math.sin(phi*Math.PI/180), r*Math.cos(a)];
+    } else {
+      v = [r*Math.cos(a), r*Math.sin(a), 0];
+    }
+    pts.push(P(v[0], v[1], v[2]));
+  }
+  return pts;
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  // axes
+  const O = P(0,0,0);
+  const X = P(2.2,0,0), Y = P(0,2.2,0), Z = P(0,0,2.2);
+  arrow(O, X, '#c0392b', 2.5, 10);
+  arrow(O, Y, '#1f8a4c', 2.5, 10);
+  arrow(O, Z, '#2f5fd0', 2.5, 10);
+  label(X, 'X', '#c0392b', 8, 12);
+  label(Y, 'Y', '#1f8a4c', 8, 12);
+  label(Z, 'Z', '#2f5fd0', 8, -6);
+
+  // BC molecule: B and C symmetric about the BC centre (origin)
+  const th = thetaC * Math.PI/180;
+  const ph = phi * Math.PI/180;
+  const ux = Math.sin(th)*Math.cos(ph);
+  const uy = Math.sin(th)*Math.sin(ph);
+  const uz = Math.cos(th);
+  const Q1 = r0*ux, Q2 = r0*uy, Q3 = r0*uz;
+  const B3 = [Q1/2, Q2/2, Q3/2];
+  const C3 = [-Q1/2, -Q2/2, -Q3/2];
+  const pB = P(B3[0], B3[1], B3[2]);
+  const pC = P(C3[0], C3[1], C3[2]);
+  line(pB, pC, 'rgba(43,79,158,0.6)', 4);
+  ball(pB, '#2b4f9e', 12, 'B', 0, -18);
+  ball(pC, '#2e9d5b', 12, 'C', 0, -18);
+  // BC centre at the origin
+  ball(P(0,0,0), '#222', 4, null);
+
+  // Q1,Q2,Q3 decomposition: from C to B
+  const pQ0 = pC;
+  const pQ1 = P(C3[0]+Q1, C3[1], C3[2]);
+  const pQ2 = P(C3[0]+Q1, C3[1]+Q2, C3[2]);
+  const pQ3 = P(C3[0]+Q1, C3[1]+Q2, C3[2]+Q3);
+  line(pQ0, pQ1, '#e08a2e', 2, [5,4]);
+  line(pQ1, pQ2, '#2f5fd0', 2, [5,4]);
+  line(pQ2, pQ3, '#8a4dbe', 2, [5,4]);
+  label(pQ1, 'Q1', '#e08a2e', 6, 16);
+  label(pQ2, 'Q2', '#2f5fd0', 8, 16);
+  label(pQ3, 'Q3', '#8a4dbe', 10, -6);
+
+  // A atom
+  const A3 = [0, bVal, -L];
+  const pA = P(A3[0], A3[1], A3[2]);
+  ball(pA, '#d04040', 12, 'A', 0, 22);
+
+  // u0 arrow along +Z from A
+  const pA2 = P(A3[0], A3[1], A3[2] + 1.6);
+  arrow(pA, pA2, '#d04040', 3, 11);
+  label(pA2, 'u0', '#d04040', 10, -6);
+
+  // b: perpendicular from Z axis at z=-L to A
+  const pAxis = P(0, 0, -L);
+  line(pAxis, pA, '#e08a2e', 2.5, [6,4]);
+  label([(pAxis[0]+pA[0])/2, (pAxis[1]+pA[1])/2], 'b', '#e08a2e', 8, -8);
+
+  // theta_C arc: from Z axis to BC bond
+  const arcT = arc3(0.85, 0, th, 'z');
+  ctx.strokeStyle = '#8a4dbe'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i < arcT.length; i++) {
+    if (i === 0) ctx.moveTo(arcT[i][0], arcT[i][1]); else ctx.lineTo(arcT[i][0], arcT[i][1]);
+  }
+  ctx.stroke();
+  const midT = arcT[Math.floor(arcT.length/2)];
+  label(midT, 'θ_C', '#8a4dbe', 8, -6);
+
+  // phi arc in XY plane
+  const arcP = arc3(bVal*1.15 + 0.2, 0, ph, 'xy');
+  ctx.strokeStyle = '#b06a12'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < arcP.length; i++) {
+    if (i === 0) ctx.moveTo(arcP[i][0], arcP[i][1]); else ctx.lineTo(arcP[i][0], arcP[i][1]);
+  }
+  ctx.stroke();
+  const midP = arcP[Math.floor(arcP.length/2)];
+  label(midP, 'φ', '#b06a12', 8, -6);
+
+  // Q4, Q5, Q6 decomposition of A position
+  const pO = P(0, 0, 0);
+  const pY = P(0, bVal, 0);
+  line(pO, pY, '#e08a2e', 2.5, [6,4]);
+  label([(pO[0]+pY[0])/2, (pO[1]+pY[1])/2], 'Q5 = b', '#e08a2e', 8, -6);
+
+  // Q6 as a curved dashed line (bulge in Y) so it does not sit on u0
+  ctx.strokeStyle = '#8a4dbe'; ctx.lineWidth = 2.5; ctx.setLineDash([6,4]);
+  ctx.beginPath();
+  for (let i = 0; i <= 30; i++) {
+    const tt = i / 30;
+    const yy = bVal + 0.5 * Math.sin(Math.PI * tt);
+    const zz = -L * tt;
+    const pp = P(0, yy, zz);
+    if (i === 0) ctx.moveTo(pp[0], pp[1]); else ctx.lineTo(pp[0], pp[1]);
+  }
+  ctx.stroke(); ctx.setLineDash([]);
+  const q6mid = P(0, bVal + 0.5, -L*0.5);
+  label(q6mid, 'Q6', '#8a4dbe', 8, -6);
+
+  // r: distance from BC centre to A
+  line(pO, pA, 'rgba(31,138,76,0.55)', 2, [2,6]);
+  const rmid = [(pO[0]+pA[0])/2, (pO[1]+pA[1])/2];
+  label(rmid, 'r', '#1f8a4c', -24, 8);
+  label(pA, 'Q4 = 0', '#8a97a8', 18, 6);
+
+  // Q values panel
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('初始条件（质心系）', 30, 40);
+  ctx.fillStyle = '#4a5a70';
+  ctx.font = '14px "Microsoft YaHei", sans-serif';
+  ctx.fillText('Q1 = R sinθ_C cosφ', 30, 72);
+  ctx.fillText('Q2 = R sinθ_C sinφ', 30, 96);
+  ctx.fillText('Q3 = R cosθ_C', 30, 120);
+  ctx.fillText('Q4 = 0（A 在 Y-Z 平面）', 30, 150);
+  ctx.fillText('Q5 = b = ' + bVal.toFixed(2), 30, 174);
+  ctx.fillText('Q6 = −√(r² − b²)', 30, 198);
+  ctx.fillText('P4 = P5 = 0，P6 = μ u0', 30, 228);
+}
+
+function update() {
+  draw();
+  document.getElementById('bval').textContent = bVal.toFixed(2);
+  document.getElementById('tval').textContent = thetaC.toFixed(0) + '°';
+  document.getElementById('fval').textContent = phi.toFixed(0) + '°';
+}
+
+document.getElementById('bslider').addEventListener('input', e => { bVal = parseFloat(e.target.value); update(); });
+document.getElementById('tslider').addEventListener('input', e => { thetaC = parseFloat(e.target.value); update(); });
+document.getElementById('fslider').addEventListener('input', e => { phi = parseFloat(e.target.value); update(); });
+
+update();
+</script>
+</body>
+</html>
+
+
+
+
+
+

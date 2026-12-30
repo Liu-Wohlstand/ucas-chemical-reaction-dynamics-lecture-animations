@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotka–Volterra 捕食者-猎物模型</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 16px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 10px; text-align: center; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; max-height: 78vh; height: auto; }
+  .controls {
+    margin-top: 12px; display:flex; gap:14px; align-items:center; flex-wrap: wrap;
+    background:#fff; padding:9px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:13px; color:#2a3a55;
+  }
+  input[type=range] { width: 120px; accent-color:#2f5fd0; }
+  button {
+    border:none; background:#2f5fd0; color:#fff; padding:7px 14px;
+    border-radius:8px; font-size:14px; cursor:pointer; font-family:inherit;
+  }
+  button:hover { background:#244aa8; }
+  button.ghost { background:#e8edf6; color:#2a3a55; }
+  button.ghost:hover { background:#dbe4f2; }
+  .val { font-variant-numeric: tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>Lotka–Volterra 捕食者-猎物模型</h1>
+<div class="sub">dx/dt = αx − βxy（猎物），dy/dt = δxy − γy（捕食者）</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <label>α = <span class="val" id="aval">1.10</span></label>
+  <input id="aslider" type="range" min="0.2" max="2" step="0.01" value="1.1">
+  <label>β = <span class="val" id="bval">0.40</span></label>
+  <input id="bslider" type="range" min="0.05" max="1" step="0.01" value="0.4">
+  <label>δ = <span class="val" id="dval">0.10</span></label>
+  <input id="dslider" type="range" min="0.02" max="0.5" step="0.01" value="0.1">
+  <label>γ = <span class="val" id="gval">0.40</span></label>
+  <input id="gslider" type="range" min="0.05" max="1" step="0.01" value="0.4">
+  <button id="play">暂停</button>
+  <button id="reset" class="ghost">重置</button>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 680;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR;
+cv.height = H * DPR;
+cv.style.width = W + 'px';
+cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+let alpha = 1.1, beta = 0.4, delta = 0.1, gamma = 0.4;
+let x0 = 10, y0 = 5;
+let t = 0;
+let playing = true;
+const T_MAX = 60;
+const DT = 0.01;
+
+let xs = [], ys = [], ts = [];
+
+function deriv(x, y) {
+  return [
+    alpha*x - beta*x*y,
+    delta*x*y - gamma*y
+  ];
+}
+
+function simulate() {
+  // RK4 for Lotka-Volterra
+  let x = x0, y = y0;
+  xs = [x]; ys = [y]; ts = [0];
+  for (let i = 0; i < T_MAX/DT; i++) {
+    const k1 = deriv(x, y);
+    const k2 = deriv(x + DT/2*k1[0], y + DT/2*k1[1]);
+    const k3 = deriv(x + DT/2*k2[0], y + DT/2*k2[1]);
+    const k4 = deriv(x + DT*k3[0], y + DT*k3[1]);
+    x += DT/6*(k1[0] + 2*k2[0] + 2*k3[0] + k4[0]);
+    y += DT/6*(k1[1] + 2*k2[1] + 2*k3[1] + k4[1]);
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    xs.push(x); ys.push(y); ts.push((i+1)*DT);
+  }
+}
+
+// ---------------- layout ----------------
+const s = 38;
+const cx = 290, cy = 340;
+const maxX = 16, maxY = 14;
+
+function proj(x, y) {
+  return [cx + (x/maxX)*360, cy + 200 - (y/maxY)*360];
+}
+
+// time series panel
+const tx0 = 650, ty0 = 580, tw = 480, th = 440;
+
+function projT(tt, val) {
+  return [tx0 + (tt/T_MAX)*tw, ty0 - (val/16)*th];
+}
+
+// ---------------- drawing ----------------
+function drawPhase() {
+  // axes
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy+200); ctx.lineTo(cx+370, cy+200);
+  ctx.moveTo(cx, cy+200); ctx.lineTo(cx, cy-200);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('猎物 x', cx+340, cy+222);
+  ctx.textAlign = 'right';
+  ctx.fillText('捕食者 y', cx-8, cy-190);
+
+  // full trajectory (faint)
+  ctx.strokeStyle = 'rgba(47,95,208,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < xs.length; i++) {
+    const p = proj(xs[i], ys[i]);
+    if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+
+  // reached part
+  const n = Math.max(1, Math.min(xs.length, Math.floor(t/DT)));
+  ctx.strokeStyle = '#2f5fd0';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const p = proj(xs[i], ys[i]);
+    if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+
+  // current point
+  const p = proj(xs[n-1], ys[n-1]);
+  ctx.fillStyle = '#d04040';
+  ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 16px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('相图（x–y）', cx-20, 40);
+}
+
+function drawTime() {
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(tx0, ty0); ctx.lineTo(tx0+tw, ty0);
+  ctx.moveTo(tx0, ty0); ctx.lineTo(tx0, ty0-th);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('t', tx0+tw, ty0+18);
+  ctx.textAlign = 'right';
+  ctx.fillText('数量', tx0-8, ty0-th+4);
+
+  // x(t)
+  ctx.strokeStyle = '#2f5fd0'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < xs.length; i++) {
+    const p = projT(ts[i], xs[i]);
+    if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+
+  // y(t)
+  ctx.strokeStyle = '#d04040'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < ys.length; i++) {
+    const p = projT(ts[i], ys[i]);
+    if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+
+  // current time marker
+  const n = Math.max(1, Math.min(xs.length, Math.floor(t/DT)));
+  const tm = ts[n-1];
+  const px = projT(tm, 0)[0];
+  ctx.strokeStyle = 'rgba(40,40,40,0.3)';
+  ctx.setLineDash([4,4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(px, ty0); ctx.lineTo(px, ty0-th); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 16px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('时间序列 x(t)、y(t)', tx0-10, 40);
+
+  // legend
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#2f5fd0'; ctx.fillRect(tx0+10, ty0-th-26, 16, 3);
+  ctx.fillStyle = '#2f5fd0'; ctx.fillText('x（猎物）', tx0+32, ty0-th-19);
+  ctx.fillStyle = '#d04040'; ctx.fillRect(tx0+130, ty0-th-26, 16, 3);
+  ctx.fillStyle = '#d04040'; ctx.fillText('y（捕食者）', tx0+152, ty0-th-19);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  if (playing) {
+    t += 0.04;
+    if (t > T_MAX) t = 0;
+  }
+
+  drawPhase();
+  drawTime();
+
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// ---------------- controls ----------------
+function updateParam(id, val) {
+  document.getElementById(id).textContent = val.toFixed(2);
+}
+
+document.getElementById('aslider').addEventListener('input', e => {
+  alpha = parseFloat(e.target.value); updateParam('aval', alpha); simulate(); t = 0;
+});
+document.getElementById('bslider').addEventListener('input', e => {
+  beta = parseFloat(e.target.value); updateParam('bval', beta); simulate(); t = 0;
+});
+document.getElementById('dslider').addEventListener('input', e => {
+  delta = parseFloat(e.target.value); updateParam('dval', delta); simulate(); t = 0;
+});
+document.getElementById('gslider').addEventListener('input', e => {
+  gamma = parseFloat(e.target.value); updateParam('gval', gamma); simulate(); t = 0;
+});
+
+document.getElementById('play').addEventListener('click', e => {
+  playing = !playing;
+  e.target.textContent = playing ? '暂停' : '播放';
+});
+document.getElementById('reset').addEventListener('click', () => {
+  t = 0;
+  playing = true;
+  document.getElementById('play').textContent = '暂停';
+});
+
+simulate();
+</script>
+</body>
+</html>

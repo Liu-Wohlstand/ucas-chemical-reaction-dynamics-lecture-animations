@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连续反应 A1→A2→A3：ln k – 1/T 曲线</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:18px; }
+  h1 { font-size:19px; margin:0 0 4px; color:#1a2a44; font-weight:600; }
+  .sub { font-size:13px; color:#6b7a90; margin-bottom:12px; text-align:center; max-width:920px; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width:100%; max-height:80vh; height:auto; }
+  .controls { margin-top:12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+    background:#fff; padding:9px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:13px; color:#2a3a55; }
+  button { border:none; background:#e8edf6; color:#2a3a55; padding:7px 12px;
+    border-radius:8px; font-size:13px; cursor:pointer; font-family:inherit; }
+  button:hover { background:#dbe4f2; }
+  button.active { background:#2f5fd0; color:#fff; }
+</style>
+</head>
+<body>
+<h1>连续反应 A<sub>1</sub>→A<sub>2</sub>→A<sub>3</sub>：ln k 对 1/T</h1>
+<div class="sub">k<sub>eff</sub>=k<sub>1</sub>k<sub>2</sub>/(k<sub>1</sub>+k<sub>2</sub>)；灰虚线为 L<sub>1</sub>、L<sub>2</sub>，蓝线为总包曲线。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <button id="caseA" class="active">A1 &gt; A2，Ea1 &gt; Ea2（下凹）</button>
+  <button id="caseB">A1 &lt; A2，Ea1 &gt; Ea2（直线）</button>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1000, H = 650;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W*DPR; cv.height = H*DPR;
+cv.style.width = W+'px'; cv.style.height = H+'px';
+ctx.scale(DPR, DPR);
+
+let mode = 'a';
+const Ea1 = 80000, Ea2 = 50000; // J/mol
+const R = 8.314;
+const A_a1 = 1e14, A_a2 = 1e10;
+const A_b1 = 1e10, A_b2 = 1e14;
+
+const x0 = 100, y0 = 560, w = 820, h = 440;
+const xmin = 0.0005, xmax = 0.0034;
+
+function params() {
+  if (mode === 'a') return { A1:A_a1, A2:A_a2 };
+  return { A1:A_b1, A2:A_b2 };
+}
+
+function lnk(x, A, Ea) { return Math.log(A) - Ea/R*x; } // x = 1/T
+
+function lnkeff(x) {
+  const p = params();
+  const a = lnk(x, p.A1, Ea1);
+  const b = lnk(x, p.A2, Ea2);
+  const mx = Math.max(a,b);
+  const lse = mx + Math.log(Math.exp(a-mx) + Math.exp(b-mx));
+  return a + b - lse;
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  // determine y range
+  let ymin = 1e9, ymax = -1e9;
+  const pp = params();
+  for (let i = 0; i <= 200; i++) {
+    const x = xmin + (xmax-xmin)*i/200;
+    ymin = Math.min(ymin, lnkeff(x), lnk(x, pp.A1, Ea1), lnk(x, pp.A2, Ea2));
+    ymax = Math.max(ymax, lnkeff(x), lnk(x, pp.A1, Ea1), lnk(x, pp.A2, Ea2));
+  }
+  const pad = (ymax-ymin)*0.08 || 1;
+  ymin -= pad; ymax += pad;
+
+  function X(x) { return x0 + (x-xmin)/(xmax-xmin)*w; }
+  function Y(y) { return y0 - (y-ymin)/(ymax-ymin)*h; }
+
+  // axes
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0); ctx.lineTo(x0+w, y0);
+  ctx.moveTo(x0, y0); ctx.lineTo(x0, y0-h);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i <= 5; i++) {
+    const x = xmin + (xmax-xmin)*i/5;
+    ctx.fillText((x*1000).toFixed(2), X(x), y0+20);
+  }
+  ctx.fillText('1/T ×10³ (K⁻¹)', x0+w/2, y0+42);
+
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 5; i++) {
+    const y = ymin + (ymax-ymin)*i/5;
+    ctx.fillText(y.toFixed(0), x0-8, Y(y)+4);
+  }
+  ctx.fillText('ln k', x0-12, y0-h-16);
+
+  // L1, L2 dashed
+  const p = params();
+  for (const [A, Ea, col, label] of [[p.A1,Ea1,'#555','L1'],[p.A2,Ea2,'#8a97a8','L2']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.setLineDash([6,5]);
+    ctx.beginPath();
+    for (let i = 0; i <= 100; i++) {
+      const x = xmin + (xmax-xmin)*i/100;
+      const y = lnk(x, A, Ea);
+      const px = X(x), py = Y(y);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // label at right end
+    const xl = xmax;
+    const yl = lnk(xl, A, Ea);
+    ctx.fillStyle = col; ctx.font = '13px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, X(xl)-18, Y(yl)-8);
+  }
+
+  // total curve
+  ctx.strokeStyle = '#2f5fd0'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const x = xmin + (xmax-xmin)*i/300;
+    const y = lnkeff(x);
+    const px = X(x), py = Y(y);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // annotations
+  ctx.fillStyle = '#1a2a44'; ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(mode === 'a' ? '情形 (a)：总包曲线向下凹' : '情形 (b)：总包曲线为直线', 130, 50);
+
+  ctx.fillStyle = '#6b7a90'; ctx.font = '13px "Microsoft YaHei", sans-serif';
+  if (mode === 'a') {
+    ctx.fillText('高温段（左）：k_eff ≈ k2，斜率 −Ea2/R（较缓）', 130, 76);
+    ctx.fillText('低温段（右）：k_eff ≈ k1，斜率 −Ea1/R（更陡）', 130, 100);
+  } else {
+    ctx.fillText('A1 < A2，Ea1 > Ea2 ⇒ k1 < k2 恒成立', 130, 76);
+    ctx.fillText('k_eff ≈ k1，ln k 是一条直线', 130, 100);
+  }
+}
+
+draw();
+
+document.getElementById('caseA').addEventListener('click', () => {
+  mode = 'a';
+  document.getElementById('caseA').classList.add('active');
+  document.getElementById('caseB').classList.remove('active');
+  draw();
+});
+document.getElementById('caseB').addEventListener('click', () => {
+  mode = 'b';
+  document.getElementById('caseB').classList.add('active');
+  document.getElementById('caseA').classList.remove('active');
+  draw();
+});
+</script>
+</body>
+</html>
+

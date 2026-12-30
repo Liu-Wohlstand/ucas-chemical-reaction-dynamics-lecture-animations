@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两步作图：r–c 图 与 k'–c 图</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:16px; }
+  h1 { font-size:19px; margin:0 0 4px; color:#1a2a44; font-weight:600; }
+  .sub { font-size:13px; color:#6b7a90; margin-bottom:10px; text-align:center; max-width:1000px; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width:100%; max-height:76vh; height:auto; }
+  .controls { margin-top:12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+    background:#fff; padding:9px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:13px; color:#2a3a55; }
+  input[type=range] { width:150px; accent-color:#2f5fd0; }
+  button { border:none; background:#e8edf6; color:#2a3a55; padding:7px 12px;
+    border-radius:8px; font-size:13px; cursor:pointer; font-family:inherit; }
+  button:hover { background:#dbe4f2; }
+  button.active { background:#2f5fd0; color:#fff; }
+  .val { font-variant-numeric:tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>两步作图：先 r–c，再 k′–c</h1>
+<div class="sub">固定其他浓度，作 r 对 [CH₃COCH₃] 得斜率 k′；再把 k′ 对 [H₃O⁺]（或 [HA]）作图，斜率就是 k<sub>H⁺</sub>（或 k<sub>HA</sub>）。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <button id="modeA" class="active">无弱酸（变量 H₃O⁺）</button>
+  <button id="modeB">有弱酸（变量 HA）</button>
+  <label id="sliderLabel">[H₃O⁺] = <span class="val" id="cval">0.40</span></label>
+  <input id="cslider" type="range" min="0" max="1" step="0.02" value="0.4">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 620;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W*DPR; cv.height = H*DPR;
+cv.style.width = W+'px'; cv.style.height = H+'px';
+ctx.scale(DPR, DPR);
+
+// rate constants
+const k0 = 0.15, kH = 1.2, kHA = 0.8;
+let mode = 'A';
+let c = 0.4;            // current [H3O+] or [HA]
+let t = 0, playing = true;
+
+function kprime(x) {
+  if (mode === 'A') return k0 + kH*x;
+  return k0 + kH*0.3 + kHA*x; // pH fixed: [H3O+]=0.3
+}
+
+// ---------------- left plot: r vs [acetone] ----------------
+const lx0 = 80, ly0 = 520, lw = 440, lh = 400;
+const AcMax = 1.0, rMax = 5.0;
+function LX(a) { return lx0 + a/AcMax*lw; }
+function LY(r) { return ly0 - r/rMax*lh; }
+
+function drawLeft() {
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(lx0, ly0); ctx.lineTo(lx0+lw, ly0);
+  ctx.moveTo(lx0, ly0); ctx.lineTo(lx0, ly0-lh);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('[CH₃COCH₃]', lx0+lw/2, ly0+24);
+  ctx.textAlign = 'right';
+  ctx.fillText('r', lx0-10, ly0-lh+4);
+
+  // several fixed c values
+  for (let j = 0; j < 6; j++) {
+    const cj = j/5;
+    const kp = kprime(cj);
+    const isCur = Math.abs(cj - c) < 0.08;
+    ctx.strokeStyle = isCur ? '#d04040' : 'rgba(47,95,208,0.35)';
+    ctx.lineWidth = isCur ? 3 : 1.8;
+    ctx.beginPath();
+    ctx.moveTo(LX(0), LY(0));
+    ctx.lineTo(LX(AcMax), LY(kp*AcMax));
+    ctx.stroke();
+  }
+
+  // moving marker
+  const aNow = 0.5 + 0.35*Math.sin(t);
+  const rNow = kprime(c)*aNow;
+  ctx.fillStyle = '#d04040';
+  ctx.beginPath(); ctx.arc(LX(aNow), LY(rNow), 6, 0, Math.PI*2); ctx.fill();
+
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('① r–c 图：固定其他条件，r 对 [A] 是直线', lx0-20, 40);
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#6b7a90';
+  ctx.fillText('斜率 k′ = ' + kprime(c).toFixed(3) + '（不同 c 斜率不同）', lx0-20, 64);
+}
+
+// ---------------- right plot: k' vs c ----------------
+const rx0 = 680, ry0 = 520, rw = 440, rh = 400;
+const cMax = 1.0, kpMax = 3.0;
+function RX(x) { return rx0 + x/cMax*rw; }
+function RY(k) { return ry0 - k/kpMax*rh; }
+
+function drawRight() {
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(rx0, ry0); ctx.lineTo(rx0+rw, ry0);
+  ctx.moveTo(rx0, ry0); ctx.lineTo(rx0, ry0-rh);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(mode === 'A' ? '[H₃O⁺]' : '[HA]', rx0+rw/2, ry0+24);
+  ctx.textAlign = 'right';
+  ctx.fillText('k′', rx0-10, ry0-rh+4);
+
+  // line
+  ctx.strokeStyle = '#2f5fd0'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(RX(0), RY(kprime(0)));
+  ctx.lineTo(RX(cMax), RY(kprime(cMax)));
+  ctx.stroke();
+
+  // points for several c
+  for (let j = 0; j < 6; j++) {
+    const cj = j/5;
+    ctx.fillStyle = 'rgba(47,95,208,0.5)';
+    ctx.beginPath(); ctx.arc(RX(cj), RY(kprime(cj)), 4, 0, Math.PI*2); ctx.fill();
+  }
+
+  // current point
+  ctx.fillStyle = '#d04040';
+  ctx.beginPath(); ctx.arc(RX(c), RY(kprime(c)), 7, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+  // intercept
+  const b = kprime(0);
+  ctx.fillStyle = '#1f8a4c';
+  ctx.beginPath(); ctx.arc(RX(0), RY(b), 6, 0, Math.PI*2); ctx.fill();
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('截距 k0' + (mode==='B'?'+k_H+[H⁺]':'') + ' = ' + b.toFixed(2), RX(0)+10, RY(b)+18);
+
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.fillText('② k′–c 图：把斜率 k′ 再对 c 作图', rx0-20, 40);
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#6b7a90';
+  ctx.fillText('斜率 = k_H⁺（或 k_HA） = ' + (mode==='A'?kH:kHA).toFixed(2), rx0-20, 64);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  drawLeft();
+  drawRight();
+  if (playing) {
+    t += 0.02;
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+document.getElementById('modeA').addEventListener('click', () => {
+  mode = 'A';
+  document.getElementById('modeA').classList.add('active');
+  document.getElementById('modeB').classList.remove('active');
+  document.getElementById('sliderLabel').innerHTML = '[H₃O⁺] = <span class="val" id="cval">' + c.toFixed(2) + '</span>';
+});
+document.getElementById('modeB').addEventListener('click', () => {
+  mode = 'B';
+  document.getElementById('modeB').classList.add('active');
+  document.getElementById('modeA').classList.remove('active');
+  document.getElementById('sliderLabel').innerHTML = '[HA] = <span class="val" id="cval">' + c.toFixed(2) + '</span>';
+});
+document.getElementById('cslider').addEventListener('input', e => {
+  c = parseFloat(e.target.value);
+  document.getElementById('cval').textContent = c.toFixed(2);
+});
+</script>
+</body>
+</html>

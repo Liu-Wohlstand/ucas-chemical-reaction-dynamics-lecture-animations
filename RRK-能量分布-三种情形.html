@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RRK：能量分布 n(ε) 的三种情形</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 12px; text-align: center; max-width: 900px; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; }
+</style>
+</head>
+<body>
+<h1>RRK：能量分布 n(ε) 的三种情形</h1>
+<div class="sub">n(ε) ∝ ε<sup>s−1</sup>e<sup>−ε/k<sub>B</sub>T</sup>（s=5，峰在 ε/ε<sub>c</sub> 附近）；虚线 = 热平衡（Boltzmann），实线 = 实际分布，阴影 = 能反应的区域。</div>
+<canvas id="cv"></canvas>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 440;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR;
+cv.height = H * DPR;
+cv.style.width = W + 'px';
+cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+// normalized Boltzmann distribution for s oscillators: n(e) = e^(s-1) * exp(-e) / (s-1)!
+const s = 5;
+const fact = 24; // (s-1)!
+function boltz(e) {
+  return Math.pow(e, s-1) * Math.exp(-e) / fact;
+}
+const peak = boltz(s-1); // at e = s-1
+
+// case definitions
+const cases = [
+  {
+    title: '(a) 无反应',
+    ec: 9.0,
+    low: false,
+    note: 'ε_c 在分布尾部，\n超过它的分子极少',
+    note2: '反应可以忽略'
+  },
+  {
+    title: '(b) 低压离解',
+    ec: 4.0,
+    low: true,
+    note: '高能分子被反应消耗，\n又得不到碰撞补充',
+    note2: '高能端被“掏空”'
+  },
+  {
+    title: '(c) 高压离解',
+    ec: 4.0,
+    low: false,
+    note: '碰撞频繁，能量反复传递，\n分布保持 Boltzmann',
+    note2: '反应由热平衡决定'
+  }
+];
+
+const panels = [
+  { x: 50, y: 90, w: 340, h: 270 },
+  { x: 430, y: 90, w: 340, h: 270 },
+  { x: 810, y: 90, w: 340, h: 270 }
+];
+
+const emax = 12, ymax = 0.26;
+
+function X(panel, e) { return panel.x + e / emax * panel.w; }
+function Y(panel, n) { return panel.y + panel.h - n / ymax * panel.h; }
+
+function curve(panel, fn, color, width, dash) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const e = i / 300 * emax;
+    const n = fn(e);
+    const px = X(panel, e), py = Y(panel, n);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  cases.forEach((c, idx) => {
+    const p = panels[idx];
+
+    // axes
+    ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y + p.h); ctx.lineTo(p.x + p.w, p.y + p.h);
+    ctx.moveTo(p.x, p.y + p.h); ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+
+    // reactive region shading
+    ctx.fillStyle = 'rgba(224,138,46,0.10)';
+    if (c.ec < emax) {
+      ctx.fillRect(X(p, c.ec), p.y, X(p, emax) - X(p, c.ec), p.h);
+    }
+
+    // Boltzmann reference (dashed)
+    curve(p, boltz, 'rgba(120,130,145,0.7)', 1.5, [5,5]);
+
+    // actual distribution (solid)
+    let actual = boltz;
+    if (c.low) {
+      actual = e => {
+        const b = boltz(e);
+        if (e <= c.ec) return b;
+        return b * Math.exp(-(e - c.ec) / 1.2);
+      };
+    }
+    curve(p, actual, '#2f5fd0', 2.5);
+
+    // ec line
+    if (c.ec < emax) {
+      const xec = X(p, c.ec);
+      ctx.strokeStyle = '#e08a2e'; ctx.lineWidth = 1.5;
+      ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(xec, p.y); ctx.lineTo(xec, p.y + p.h); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#e08a2e';
+      ctx.font = '12px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ε_c', xec, p.y - 6);
+    }
+
+    // labels
+    ctx.fillStyle = '#1a2a44';
+    ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(c.title, p.x, p.y - 34);
+
+    ctx.fillStyle = '#6b7a90';
+    ctx.font = '12px "Microsoft YaHei", sans-serif';
+    ctx.fillText('n(ε)', p.x - 4, p.y + 6);
+    ctx.textAlign = 'center';
+    ctx.fillText('ε', p.x + p.w/2, p.y + p.h + 20);
+
+    // note
+    ctx.fillStyle = c.low ? '#b06a12' : '#4a5a70';
+    ctx.textAlign = 'left';
+    c.note.split('\n').forEach((line, i) => {
+      ctx.fillText(line, p.x, p.y + p.h + 46 + i*18);
+    });
+    ctx.fillStyle = '#8a97a8';
+    ctx.fillText(c.note2, p.x, p.y + p.h + 46 + c.note.split('\n').length*18);
+  });
+}
+
+draw();
+</script>
+</body>
+</html>

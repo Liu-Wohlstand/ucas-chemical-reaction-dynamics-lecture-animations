@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>约化粒子是怎么来的</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 12px; text-align: center; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; }
+  .controls {
+    margin-top: 14px; display:flex; gap:12px; align-items:center; flex-wrap: wrap;
+    background:#fff; padding:10px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:14px; color:#2a3a55;
+  }
+  input[type=range] { width: 160px; accent-color:#2f5fd0; }
+  button {
+    border:none; background:#2f5fd0; color:#fff; padding:7px 14px;
+    border-radius:8px; font-size:14px; cursor:pointer; font-family:inherit;
+  }
+  button:hover { background:#244aa8; }
+  button.ghost { background:#e8edf6; color:#2a3a55; }
+  button.ghost:hover { background:#dbe4f2; }
+  .val { font-variant-numeric: tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>约化粒子是怎么“约化”出来的</h1>
+<div class="sub">按“下一步”看：实验室系 → 质心 → 相对矢量 → 质心系 → 约化粒子 μ。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <button id="prev" class="ghost">上一步</button>
+  <button id="next">下一步</button>
+  <button id="play" class="ghost">播放</button>
+  <label>m_A/m_B = <span class="val" id="qval">1.00</span></label>
+  <input id="qslider" type="range" min="0.2" max="5" step="0.1" value="1">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR;
+cv.height = H * DPR;
+cv.style.width = W + 'px';
+cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+let step = 0;
+let t = 0;
+let playing = false;
+let q = 1;
+
+const T_MAX = 8;
+
+function state(t) {
+  const mA = q, mB = 1, M = q + 1;
+  const rA0 = [-4, 2], rB0 = [4, -1];
+  const uA = [1.2, 0.4], uB = [-0.8, 0.6];
+  const rA = [rA0[0] + uA[0]*t, rA0[1] + uA[1]*t];
+  const rB = [rB0[0] + uB[0]*t, rB0[1] + uB[1]*t];
+  const R = [(mA*rA[0] + mB*rB[0])/M, (mA*rA[1] + mB*rB[1])/M];
+  const V = [(mA*uA[0] + mB*uB[0])/M, (mA*uA[1] + mB*uB[1])/M];
+  return { mA, mB, M, rA, rB, R, V, uA, uB, mu: mA*mB/M };
+}
+
+const scale = 22;
+function proj(cx, cy, x, y) {
+  return [cx + x*scale, cy - y*scale];
+}
+
+function arrow(p1, p2, color, width, head) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+  const ang = Math.atan2(p2[1]-p1[1], p2[0]-p1[0]);
+  ctx.save(); ctx.translate(p2[0], p2[1]); ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-head, head*0.45); ctx.lineTo(-head, -head*0.45);
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.restore();
+}
+
+function dot(p, color, r) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+function label(p, text, color, dx, dy, font) {
+  ctx.fillStyle = color;
+  ctx.font = font || '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, p[0] + dx, p[1] + dy);
+}
+
+function drawPanel(cx, cy, title, subtitle) {
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 18px "Microsoft YaHei", sans-serif';
+  ctx.fillText(title, cx, 38);
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.fillText(subtitle, cx, 58);
+}
+
+function drawAxes(cx, cy) {
+  ctx.strokeStyle = 'rgba(180,190,205,0.35)';
+  ctx.setLineDash([4,4]); ctx.lineWidth = 1;
+  const [x0,y0] = proj(cx, cy, -10, 0);
+  const [x1,y1] = proj(cx, cy, 10, 0);
+  const [x2,y2] = proj(cx, cy, 0, -10);
+  const [x3,y3] = proj(cx, cy, 0, 10);
+  ctx.beginPath();
+  ctx.moveTo(x0,y0); ctx.lineTo(x1,y1);
+  ctx.moveTo(x2,y2); ctx.lineTo(x3,y3);
+  ctx.stroke(); ctx.setLineDash([]);
+}
+
+function drawLab(showCM, showR) {
+  const cx = 300, cy = 360;
+  drawPanel(cx, cy, '实验室系', '两颗粒子各自运动');
+  drawAxes(cx, cy);
+
+  const s = state(t);
+  const pA = proj(cx, cy, s.rA[0], s.rA[1]);
+  const pB = proj(cx, cy, s.rB[0], s.rB[1]);
+
+  // trails
+  ctx.strokeStyle = 'rgba(208,64,64,0.25)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let tt = 0; tt <= t; tt += 0.05) {
+    const st = state(tt);
+    const p = proj(cx, cy, st.rA[0], st.rA[1]);
+    if (tt === 0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(46,157,91,0.25)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let tt = 0; tt <= t; tt += 0.05) {
+    const st = state(tt);
+    const p = proj(cx, cy, st.rB[0], st.rB[1]);
+    if (tt === 0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.stroke();
+
+  // velocity arrows
+  const pA2 = proj(cx, cy, s.rA[0]+s.uA[0]*0.8, s.rA[1]+s.uA[1]*0.8);
+  const pB2 = proj(cx, cy, s.rB[0]+s.uB[0]*0.8, s.rB[1]+s.uB[1]*0.8);
+  arrow(pA, pA2, '#d04040', 2, 9);
+  arrow(pB, pB2, '#2e9d5b', 2, 9);
+
+  if (showR) {
+    arrow(pB, pA, '#2f5fd0', 2.5, 10);
+    const mid = [(pA[0]+pB[0])/2, (pA[1]+pB[1])/2];
+    label(mid, 'r', '#2f5fd0', 6, -8, '600 16px "Microsoft YaHei", sans-serif');
+
+    // reduced particle in the lab frame: position = R_cm + r
+    ctx.strokeStyle = 'rgba(138,77,190,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let tt = 0; tt <= t; tt += 0.05) {
+      const st = state(tt);
+      const rvx = st.rA[0]-st.rB[0], rvy = st.rA[1]-st.rB[1];
+      const mp = proj(cx, cy, st.R[0]+rvx, st.R[1]+rvy);
+      if (tt === 0) ctx.moveTo(mp[0], mp[1]); else ctx.lineTo(mp[0], mp[1]);
+    }
+    ctx.stroke();
+    const rvx = s.rA[0]-s.rB[0], rvy = s.rA[1]-s.rB[1];
+    const pMu = proj(cx, cy, s.R[0]+rvx, s.R[1]+rvy);
+    dot(pMu, '#8a4dbe', 8, 'μ', 0, 18);
+  }
+
+  dot(pA, '#d04040', 8);
+  dot(pB, '#2e9d5b', 8);
+  label(pA, 'A', '#d04040', 12, -10);
+  label(pB, 'B', '#2e9d5b', 12, -10);
+
+  if (showCM) {
+    const pR = proj(cx, cy, s.R[0], s.R[1]);
+    dot(pR, '#222', 7);
+    label(pR, 'R_cm', '#222', 12, -10, '600 14px "Microsoft YaHei", sans-serif');
+    // CM trail
+    ctx.strokeStyle = 'rgba(30,30,30,0.3)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let tt = 0; tt <= t; tt += 0.05) {
+      const st = state(tt);
+      const p = proj(cx, cy, st.R[0], st.R[1]);
+      if (tt === 0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawCM(showR, showMu) {
+  const cx = 900, cy = 360;
+  drawPanel(cx, cy, '质心系', '减去 R_cm：A、B 绕质心运动');
+  drawAxes(cx, cy);
+
+  const s = state(t);
+  const a = [s.rA[0]-s.R[0], s.rA[1]-s.R[1]];
+  const b = [s.rB[0]-s.R[0], s.rB[1]-s.R[1]];
+  const pA = proj(cx, cy, a[0], a[1]);
+  const pB = proj(cx, cy, b[0], b[1]);
+
+  // trails
+  ctx.strokeStyle = 'rgba(208,64,64,0.25)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let tt = 0; tt <= t; tt += 0.05) {
+    const st = state(tt);
+    const p = proj(cx, cy, st.rA[0]-st.R[0], st.rA[1]-st.R[1]);
+    if (tt === 0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(46,157,91,0.25)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let tt = 0; tt <= t; tt += 0.05) {
+    const st = state(tt);
+    const p = proj(cx, cy, st.rB[0]-st.R[0], st.rB[1]-st.R[1]);
+    if (tt === 0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.stroke();
+
+  // r vector
+  if (showR) {
+    arrow(pB, pA, '#2f5fd0', 2.5, 10);
+    const mid = [(pA[0]+pB[0])/2, (pA[1]+pB[1])/2];
+    label(mid, 'r', '#2f5fd0', 6, -8, '600 16px "Microsoft YaHei", sans-serif');
+  }
+
+  // mu particle
+  if (showMu) {
+    const pR = proj(cx, cy, s.rA[0]-s.rB[0], s.rA[1]-s.rB[1]);
+    dot(pR, '#8a4dbe', 11);
+    label(pR, 'μ', '#8a4dbe', 14, -12, '600 17px "Microsoft YaHei", sans-serif');
+  }
+
+  dot(pA, '#d04040', 7);
+  dot(pB, '#2e9d5b', 7);
+  label(pA, 'A', '#d04040', 11, -9);
+  label(pB, 'B', '#2e9d5b', 11, -9);
+
+  // origin
+  const po = proj(cx, cy, 0, 0);
+  dot(po, '#222', 6);
+  label(po, 'O', '#222', 10, 16, '600 14px "Microsoft YaHei", sans-serif');
+}
+
+function drawStepText() {
+  const texts = [
+    '① 实验室系：A、B 各自以速度 u_A、u_B 运动。',
+    '② 质心 R_cm = (m_A r_A + m_B r_B)/M，它做匀速直线运动。',
+    '③ 相对矢量 r = r_A − r_B，从 B 指向 A。',
+    '④ 切到质心系：整体减去 R_cm，A、B 改为绕质心 O 运动。',
+    '⑤ 约化粒子 μ 位于 r 处，质量 μ = m_A m_B / M。',
+    '⑥ 动能分解：E = ½M V_cm² + ½μ u²；质心部分平庸，相对部分才是物理。'
+  ];
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 17px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(texts[Math.min(step, texts.length-1)], W/2, 650);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  drawLab(step >= 1, step >= 2);
+  drawCM(step >= 4, step >= 4);
+
+  // step 5 formula
+  if (step >= 5) {
+    const s = state(t);
+    ctx.fillStyle = '#8a4dbe';
+    ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('μ = ' + s.mu.toFixed(3) + '   （m_A = ' + q.toFixed(2) + ', m_B = 1）', 760, 600);
+  }
+
+  drawStepText();
+}
+
+function frame() {
+  if (playing) {
+    t += 0.012;
+    if (t > T_MAX) t = 0;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.getElementById('next').addEventListener('click', () => {
+  step = Math.min(6, step + 1);
+});
+document.getElementById('prev').addEventListener('click', () => {
+  step = Math.max(0, step - 1);
+});
+document.getElementById('play').addEventListener('click', e => {
+  playing = !playing;
+  e.target.textContent = playing ? '暂停' : '播放';
+});
+document.getElementById('qslider').addEventListener('input', e => {
+  q = parseFloat(e.target.value);
+  document.getElementById('qval').textContent = q.toFixed(2);
+});
+</script>
+</body>
+</html>
+

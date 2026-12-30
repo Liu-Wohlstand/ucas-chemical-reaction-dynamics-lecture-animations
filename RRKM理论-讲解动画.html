@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RRKM：量子态计数与 k(E)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 12px; text-align: center; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; max-height: 78vh; height: auto; }
+  .controls {
+    margin-top: 12px; display:flex; gap:16px; align-items:center; flex-wrap: wrap;
+    background:#fff; padding:9px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:13px; color:#2a3a55;
+  }
+  input[type=range] { width: 160px; accent-color:#2f5fd0; }
+  .val { font-variant-numeric: tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>RRKM：k(E) = N‡(E−E<sub>0</sub>) / [h·ρ(E)]</h1>
+<div class="sub">蓝色阶梯 = RRKM（量子态计数）；橙色平滑 = RRK（经典近似）。E<sub>0</sub> 是能垒，N‡ 是过渡态状态数，ρ 是反应物态密度。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <label>s = <span class="val" id="sval">5</span></label>
+  <input id="sslider" type="range" min="2" max="10" step="1" value="5">
+  <label>E<sub>0</sub> = <span class="val" id="e0val">3</span></label>
+  <input id="e0slider" type="range" min="1" max="8" step="1" value="3">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 620;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR; cv.height = H * DPR;
+cv.style.width = W + 'px'; cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+let s = 5, E0 = 3;
+
+function comb(n, k) {
+  if (k < 0 || k > n) return 0;
+  if (k === 0 || k === n) return 1;
+  k = Math.min(k, n-k);
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = r*(n-k+i)/i;
+  return Math.round(r);
+}
+
+// RRKM for s identical oscillators: reactant states at E=n, g=comb(n+s-1,s-1)
+// transition state has s-1 oscillators: g_ts(m)=comb(m+s-2,s-2)
+function gReact(n) { return comb(n+s-1, s-1); }
+function gTS(m) { return comb(m+s-2, s-2); }
+
+// N_ts(E-E0) = sum_{m<=E-E0} g_ts(m)
+function Nts(E) {
+  const top = Math.floor(E - E0);
+  let sum = 0;
+  for (let m = 0; m <= top; m++) sum += gTS(m);
+  return sum;
+}
+
+// k(E) = N_ts/(h*rho); take h=1, degree of reaction coordinate =1
+// rho(E) = gReact(E) (per unit energy), k in units of frequency
+function kRRKM(E) {
+  if (E < E0) return 0;
+  return Nts(E) / gReact(Math.round(E));
+}
+
+function kRRK(E) {
+  if (E < E0) return 0;
+  return Math.pow((E-E0)/E, s-1);
+}
+
+// ---------------- layout ----------------
+const x0 = 120, y0 = 500, w = 900, h = 380;
+const Emax = 14, kmax = 1.05;
+
+function P(E, k) {
+  return [x0 + E/Emax*w, y0 - k/kmax*h];
+}
+
+function curve(fn, color, width) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath();
+  let first = true;
+  for (let E = 0; E <= Emax; E += 0.02) {
+    const k = fn(E);
+    const p = P(E, k);
+    if (first) { ctx.moveTo(p[0], p[1]); first = false; }
+    else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+}
+
+function stepRRKM() {
+  ctx.strokeStyle = '#2f5fd0'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  let prev = 0;
+  for (let E = 0; E <= Emax; E += 0.5) {
+    const k = kRRKM(E);
+    const p = P(E, k);
+    const p0 = P(E, prev);
+    if (E === 0) ctx.moveTo(p0[0], p0[1]);
+    else ctx.lineTo(p0[0], p0[1]);
+    ctx.lineTo(p[0], p[1]);
+    prev = k;
+  }
+  ctx.stroke();
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  // axes
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0); ctx.lineTo(x0+w, y0);
+  ctx.moveTo(x0, y0); ctx.lineTo(x0, y0-h);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('E（总能量，单位 ℏω）', x0+w/2, y0+28);
+  ctx.textAlign = 'right';
+  ctx.fillText('k(E)', x0-12, y0-h+4);
+
+  // E0 line
+  const xE0 = P(E0, 0)[0];
+  ctx.strokeStyle = '#e08a2e'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([5,5]);
+  ctx.beginPath(); ctx.moveTo(xE0, y0); ctx.lineTo(xE0, y0-h); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#e08a2e';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('E₀', xE0, y0-h-8);
+
+  // curves
+  curve(kRRK, '#e08a2e', 2.5);
+  stepRRKM();
+
+  // legend
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#2f5fd0'; ctx.fillText('RRKM（量子态计数）', 140, 70);
+  ctx.fillStyle = '#e08a2e'; ctx.fillText('RRK（经典近似）', 140, 92);
+  ctx.fillStyle = '#4a5a70';
+  ctx.fillText('s = ' + s + '，E₀ = ' + E0 + '（ℏω）', 140, 114);
+}
+
+draw();
+
+document.getElementById('sslider').addEventListener('input', e => {
+  s = parseInt(e.target.value);
+  document.getElementById('sval').textContent = s;
+  draw();
+});
+document.getElementById('e0slider').addEventListener('input', e => {
+  E0 = parseInt(e.target.value);
+  document.getElementById('e0val').textContent = E0;
+  draw();
+});
+</script>
+</body>
+</html>

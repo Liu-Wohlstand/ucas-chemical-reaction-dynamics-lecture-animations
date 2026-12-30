@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>变分过渡态理论：自由能瓶颈与分隔面</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:16px; }
+  h1 { font-size:19px; margin:0 0 4px; color:#1a2a44; font-weight:600; }
+  .sub { font-size:13px; color:#6b7a90; margin-bottom:10px; text-align:center; max-width:980px; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width:100%; }
+  .controls { margin-top:12px; display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+    background:#fff; padding:9px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:13px; color:#2a3a55; }
+  input[type=range] { width:220px; accent-color:#2f5fd0; }
+  .val { font-variant-numeric:tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>变分过渡态理论：让分隔面沿反应坐标移动</h1>
+<div class="sub">横轴 s：沿最小能量途径的距离（s=0 是鞍点）。<br>左侧自由能 G(s)，右侧速率常数 k(s) = (k_BT/h)e<sup>−G(s)/RT</sup>；选择使 k 最小的 s* 作为最优分隔面。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <label>分隔面 s = <span class="val" id="sval">0.00</span></label>
+  <input id="sslider" type="range" min="-3" max="3" step="0.01" value="0">
+  <button id="sstar">跳到最优 s*</button>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1150, H = 580;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W*DPR; cv.height = H*DPR;
+cv.style.width = W+'px'; cv.style.height = H+'px';
+ctx.scale(DPR, DPR);
+
+// free energy along reaction coordinate (schematic, kJ/mol)
+function G(s) {
+  return 3.0*Math.exp(-Math.pow((s-0.35)/0.9, 2))
+       + 1.0*Math.exp(-Math.pow((s+2.0)/1.2, 2))
+       + 0.5*Math.exp(-Math.pow((s-2.2)/1.0, 2))
+       + 0.15*s;
+}
+const RT = 2.5; // kJ/mol
+function krate(s) { return Math.exp(-G(s)/RT); } // normalized (kBT/h factor omitted)
+
+// find s* (minimum k -> maximum G)
+let sStar = 0, Gmax = -1e9;
+for (let i = 0; i <= 600; i++) {
+  const s = -3 + 6*i/600;
+  if (G(s) > Gmax) { Gmax = G(s); sStar = s; }
+}
+
+let sNow = 0;
+
+// ---------------- left: G(s) ----------------
+const lx0 = 70, ly0 = 480, lw = 420, lh = 380;
+function LX(s) { return lx0 + (s+3)/6*lw; }
+function LY(g) { return ly0 - g/5.0*lh; }
+
+function drawLeft() {
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(lx0, ly0); ctx.lineTo(lx0+lw, ly0);
+  ctx.moveTo(lx0, ly0); ctx.lineTo(lx0, ly0-lh);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('s（反应坐标）', lx0+lw/2, ly0+24);
+  ctx.textAlign = 'right';
+  ctx.fillText('G(s)', lx0-10, ly0-lh+4);
+
+  // curve
+  ctx.strokeStyle = '#2f5fd0'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const s = -3 + 6*i/300;
+    const px = LX(s), py = LY(G(s));
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // s=0 marker
+  ctx.strokeStyle = '#e08a2e'; ctx.lineWidth = 1.5; ctx.setLineDash([5,5]);
+  ctx.beginPath(); ctx.moveTo(LX(0), ly0); ctx.lineTo(LX(0), ly0-lh); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#e08a2e'; ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('s=0 鞍点', LX(0), ly0-lh-6);
+
+  // s* marker
+  ctx.strokeStyle = '#1f8a4c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(LX(sStar), ly0); ctx.lineTo(LX(sStar), ly0-lh); ctx.stroke();
+  ctx.fillStyle = '#1f8a4c';
+  ctx.fillText('s* 最优', LX(sStar), ly0-lh-24);
+
+  // moving divider
+  ctx.strokeStyle = '#d04040'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(LX(sNow), ly0); ctx.lineTo(LX(sNow), ly0-lh); ctx.stroke();
+  ctx.fillStyle = '#d04040';
+  ctx.fillText('s='+sNow.toFixed(2), LX(sNow), ly0+40);
+
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('① 自由能 G(s)', lx0-20, 40);
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#6b7a90';
+  ctx.fillText('分隔面要放在自由能“瓶颈”处', lx0-20, 64);
+}
+
+// ---------------- right: k(s) ----------------
+const rx0 = 610, ry0 = 480, rw = 420, rh = 380;
+function RX(s) { return rx0 + (s+3)/6*rw; }
+function RY(k) { return ry0 - k/1.4*rh; }
+
+function drawRight() {
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(rx0, ry0); ctx.lineTo(rx0+rw, ry0);
+  ctx.moveTo(rx0, ry0); ctx.lineTo(rx0, ry0-rh);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('s（反应坐标）', rx0+rw/2, ry0+24);
+  ctx.textAlign = 'right';
+  ctx.fillText('k(s)（相对）', rx0-10, ry0-rh+4);
+
+  // curve
+  ctx.strokeStyle = '#d04040'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const s = -3 + 6*i/300;
+    const px = RX(s), py = RY(Math.min(krate(s), 1.4));
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // s* marker
+  ctx.strokeStyle = '#1f8a4c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(RX(sStar), ry0); ctx.lineTo(RX(sStar), ry0-rh); ctx.stroke();
+  ctx.fillStyle = '#1f8a4c';
+  ctx.fillText('s*', RX(sStar), ry0-rh-6);
+
+  // moving point
+  ctx.fillStyle = '#d04040';
+  ctx.beginPath(); ctx.arc(RX(sNow), RY(Math.min(krate(sNow),1.4)), 6, 0, Math.PI*2); ctx.fill();
+
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('② 速率常数 k(s)', rx0-20, 40);
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#6b7a90';
+  ctx.fillText('选使 k(s) 最小的 s* 作为分隔面（变分原理）', rx0-20, 64);
+
+  ctx.fillStyle = '#1f8a4c';
+  ctx.font = '600 14px "Microsoft YaHei", sans-serif';
+  ctx.fillText('当前 k(s=' + sNow.toFixed(2) + ') = ' + krate(sNow).toFixed(3), rx0-20, 90);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  drawLeft();
+  drawRight();
+}
+draw();
+
+document.getElementById('sslider').addEventListener('input', e => {
+  sNow = parseFloat(e.target.value);
+  document.getElementById('sval').textContent = sNow.toFixed(2);
+  draw();
+});
+document.getElementById('sstar').addEventListener('click', () => {
+  sNow = sStar;
+  document.getElementById('sslider').value = sStar;
+  document.getElementById('sval').textContent = sStar.toFixed(2);
+  draw();
+});
+</script>
+</body>
+</html>

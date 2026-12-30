@@ -1,0 +1,129 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1/k_u – 1/P 对比：Lindemann / Hinshelwood / 实验</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 12px; text-align: center; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; }
+</style>
+</head>
+<body>
+<h1>1/k<sub>u</sub> 对 1/P：Lindemann / Hinshelwood / 实验</h1>
+<div class="sub">Hinshelwood 修正后仍是直线（斜率更小、截距更小）；实验在高压区偏离直线，需 RRK 解释。</div>
+<canvas id="cv"></canvas>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1000, H = 620;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR;
+cv.height = H * DPR;
+cv.style.width = W + 'px';
+cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+const x0 = 110, y0 = 540, w = 760, h = 440;
+const xmax = 1.0, ymax = 0.6;
+
+function P(x, y) {
+  return [x0 + x/xmax*w, y0 - y/ymax*h];
+}
+
+function line(x1, y1, x2, y2, color, width, dash) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  if (dash) ctx.setLineDash(dash);
+  const a = P(x1, y1), b = P(x2, y2);
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function curve(fn, color, width) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath();
+  for (let i = 0; i <= 200; i++) {
+    const x = i/200*xmax;
+    const y = fn(x);
+    const p = P(x, y);
+    if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  // axes
+  line(0, 0, xmax, 0, '#b8c2d0', 1.5, null);
+  line(0, 0, 0, ymax, '#b8c2d0', 1.5, null);
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('1/P', x0 + w, y0 + 26);
+  ctx.textAlign = 'right';
+  ctx.fillText('1/k_u', x0 - 12, y0 - ymax/ymax*h + 2);
+
+  // tick labels
+  ctx.textAlign = 'center';
+  for (let i = 0; i <= 5; i++) {
+    const x = i/5;
+    const p = P(x, 0);
+    ctx.fillStyle = '#7a889c';
+    ctx.fillText(x.toFixed(1), p[0], y0 + 18);
+  }
+
+  // Lindemann: y = 0.2 + 0.8x
+  curve(x => 0.2 + 0.8*x, '#555', 2.5);
+  // Hinshelwood: y = 0.1 + 0.2x
+  curve(x => 0.1 + 0.2*x, '#2f5fd0', 2.5);
+  // RRK: curved
+  curve(x => 0.04 + 0.2*x + 0.06*(1 - Math.exp(-x/0.3)), '#1f8a4c', 2.5);
+  // RRKM
+  curve(x => 0.025 + 0.2*x + 0.075*(1 - Math.exp(-x/0.27)), '#8a4dbe', 2.5);
+  // Experiment: below Hinshelwood at high pressure (small 1/P), approaching it
+  curve(x => 0.02 + 0.2*x + 0.08*(1 - Math.exp(-x/0.25)), '#d04040', 3);
+
+  // legends
+  const items = [
+    ['Lindemann 直线', '#555'],
+    ['Hinshelwood 修正（直线）', '#2f5fd0'],
+    ['RRK 理论（曲线）', '#1f8a4c'],
+    ['RRKM 理论（曲线）', '#8a4dbe'],
+    ['实验', '#d04040']
+  ];
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  let ly = 60;
+  for (const [txt, col] of items) {
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(120, ly); ctx.lineTo(160, ly); ctx.stroke();
+    ctx.fillStyle = '#3a4a60';
+    ctx.fillText(txt, 170, ly+5);
+    ly += 28;
+  }
+
+  // annotation arrow
+  ctx.fillStyle = '#b06a12';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillText('高压区（1/P 小）：实验 k_u 比预期大', 430, 560);
+  ctx.fillText('→ 1/k_u 比直线小', 430, 584);
+}
+
+draw();
+</script>
+</body>
+</html>
+

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marcus 理论：λ 与 ΔG⁰ 同时变化</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:16px; }
+  h1 { font-size:19px; margin:0 0 4px; color:#1a2a44; font-weight:600; }
+  .sub { font-size:13px; color:#6b7a90; margin-bottom:10px; text-align:center; max-width:1000px; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width:100%; }
+  .controls { margin-top:12px; display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+    background:#fff; padding:9px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:13px; color:#2a3a55; }
+  input[type=range] { width:180px; accent-color:#2f5fd0; }
+  .val { font-variant-numeric:tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>Marcus 理论：重组能 λ 与 ΔG⁰ 同时可调</h1>
+<div class="sub">绿色 = 反应物 R，紫色 = 产物 P；λ = 1/2 f(Q_P−Q_R)²，拖动 λ 改变两抛物线相对位置；拖动 ΔG⁰ 改变驱动力。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <label>λ = <span class="val" id="lamval">0.50</span></label>
+  <input id="lamslider" type="range" min="0.2" max="1.0" step="0.01" value="0.5">
+  <label>ΔG<sup>0</sup> = <span class="val" id="dgval">-0.30</span></label>
+  <input id="dgslider" type="range" min="-1.5" max="0.5" step="0.01" value="-0.3">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 680;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W*DPR; cv.height = H*DPR;
+cv.style.width = W+'px'; cv.style.height = H+'px';
+ctx.scale(DPR, DPR);
+
+let lam = 0.5;
+let dG = -0.3;
+function QP() { return Math.sqrt(2*lam); }
+
+function GR(Q) { return 0.5*Q*Q; }
+function GP(Q) { const qp = QP(); return 0.5*(Q-qp)*(Q-qp) + dG; }
+function Qstar() { const qp = QP(); return qp/2 + dG/qp; }
+function Gact() { const q = Qstar(); return 0.5*q*q; }
+
+// ---------------- left ----------------
+const lx0 = 70, ly0 = 560, lw = 480, lh = 420;
+const qMin = -1.5, qMax = 2.6, gMin = -2.2, gMax = 1.8;
+function LX(Q) { return lx0 + (Q-qMin)/(qMax-qMin)*lw; }
+function LY(G) { return ly0 - (G-gMin)/(gMax-gMin)*lh; }
+
+function drawParabolas() {
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(lx0, ly0); ctx.lineTo(lx0+lw, ly0);
+  ctx.moveTo(lx0, ly0); ctx.lineTo(lx0, ly0-lh);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c'; ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('反应坐标 Q', lx0+lw/2, ly0+24);
+  ctx.textAlign = 'right';
+  ctx.fillText('自由能 G', lx0-10, ly0-lh+4);
+
+  ctx.strokeStyle = '#1f8a4c'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const Q = qMin + (qMax-qMin)*i/300;
+    const px = LX(Q), py = LY(GR(Q));
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  const qp = QP();
+  ctx.strokeStyle = '#8a4dbe'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const Q = qMin + (qMax-qMin)*i/300;
+    const px = LX(Q), py = LY(GP(Q));
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // minima
+  ctx.fillStyle = '#1f8a4c';
+  ctx.beginPath(); ctx.arc(LX(0), LY(GR(0)), 6, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#8a4dbe';
+  ctx.beginPath(); ctx.arc(LX(qp), LY(GP(qp)), 6, 0, Math.PI*2); ctx.fill();
+
+  // intersection
+  const qs = Qstar(), gs = Gact();
+  ctx.fillStyle = '#d04040';
+  ctx.beginPath(); ctx.arc(LX(qs), LY(gs), 7, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#d04040'; ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Q‡', LX(qs)+12, LY(gs)-8);
+  ctx.fillText('ΔG‡='+gs.toFixed(2), LX(qs)+12, LY(gs)+10);
+
+  // lambda: G_P(0)-G_P(QP) = lam
+  ctx.strokeStyle = '#e08a2e'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(LX(0), LY(GP(0))); ctx.lineTo(LX(0), LY(GP(qp))); ctx.stroke();
+  ctx.fillStyle = '#e08a2e';
+  ctx.textAlign = 'right';
+  ctx.fillText('λ', LX(0)-6, LY((GP(0)+GP(qp))/2));
+
+  // dG: G_P(QP)-G_R(0)
+  ctx.strokeStyle = '#2f5fd0'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(LX(qp), LY(GP(qp))); ctx.lineTo(LX(qp), LY(GR(0))); ctx.stroke();
+  ctx.fillStyle = '#2f5fd0';
+  ctx.textAlign = 'left';
+  ctx.fillText('ΔG⁰', LX(qp)+8, LY((GP(qp)+GR(0))/2));
+
+  ctx.fillStyle = '#1a2a44'; ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('① 两条抛物线', lx0-20, 40);
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#6b7a90';
+  ctx.fillText('Q_R=0，Q_P=√(2λ)=' + qp.toFixed(2), lx0-20, 64);
+}
+
+// ---------------- right ----------------
+const rx0 = 680, ry0 = 560, rw = 460, rh = 420;
+const dgMin = -1.5, dgMax = 0.5, lnkMin = -2.0, lnkMax = 0.5;
+function RX(d) { return rx0 + (d-dgMin)/(dgMax-dgMin)*rw; }
+function RY(v) { return ry0 - (v-lnkMin)/(lnkMax-lnkMin)*rh; }
+
+function lnk(d) {
+  const g = (lam + d)*(lam + d)/(4*lam);
+  return -g;
+}
+
+function drawRight() {
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(rx0, ry0); ctx.lineTo(rx0+rw, ry0);
+  ctx.moveTo(rx0, ry0); ctx.lineTo(rx0, ry0-rh);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c'; ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ΔG⁰', rx0+rw/2, ry0+24);
+  ctx.textAlign = 'right';
+  ctx.fillText('ln k', rx0-10, ry0-rh+4);
+
+  ctx.strokeStyle = '#d04040'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const d = dgMin + (dgMax-dgMin)*i/300;
+    const px = RX(d), py = RY(lnk(d));
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = '#2f5fd0';
+  ctx.beginPath(); ctx.arc(RX(dG), RY(lnk(dG)), 7, 0, Math.PI*2); ctx.fill();
+
+  // vertex -lambda
+  ctx.strokeStyle = '#1f8a4c'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(RX(-lam), ry0); ctx.lineTo(RX(-lam), ry0-rh); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#1f8a4c';
+  ctx.fillText('顶点 ΔG⁰ = -λ', RX(-lam), ry0+40);
+
+  ctx.fillStyle = '#1a2a44'; ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('② ln k 对 ΔG⁰', rx0-20, 40);
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#6b7a90';
+  ctx.fillText('ΔG‡ = (λ+ΔG⁰)²/(4λ)', rx0-20, 64);
+  ctx.fillStyle = '#d04040';
+  ctx.fillText('当前 ΔG‡ = ' + Gact().toFixed(2) + '，ln k = ' + lnk(dG).toFixed(2), rx0-20, 88);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  drawParabolas();
+  drawRight();
+}
+draw();
+
+document.getElementById('lamslider').addEventListener('input', e => {
+  lam = parseFloat(e.target.value);
+  document.getElementById('lamval').textContent = lam.toFixed(2);
+  draw();
+});
+document.getElementById('dgslider').addEventListener('input', e => {
+  dG = parseFloat(e.target.value);
+  document.getElementById('dgval').textContent = dG.toFixed(2);
+  draw();
+});
+</script>
+</body>
+</html>

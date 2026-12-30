@@ -1,0 +1,188 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>b 的物理含义：瞄准距离</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 12px; text-align: center; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; }
+  .controls {
+    margin-top: 14px; display:flex; gap:16px; align-items:center; flex-wrap: wrap;
+    background:#fff; padding:10px 20px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:14px; color:#2a3a55;
+  }
+  input[type=range] { width: 220px; accent-color:#2f5fd0; }
+  .val { font-variant-numeric: tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>b 的物理含义：瞄准距离</h1>
+<div class="sub">b 是入射粒子 A 的轨迹到散射中心 O 的垂直距离。b 越小，瞄得越准，偏转越大。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <label>碰撞参数 b = <span class="val" id="bval">1.20</span></label>
+  <input id="bslider" type="range" min="0" max="3.0" step="0.01" value="1.2">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 620;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR;
+cv.height = H * DPR;
+cv.style.width = W + 'px';
+cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+let bVal = 1.2;
+const scale = 72;
+const cx = 430, cy = 340;
+
+function P(x, y) {
+  return [cx + x*scale, cy - y*scale];
+}
+
+function arrow(p1, p2, color, width, head) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+  const ang = Math.atan2(p2[1]-p1[1], p2[0]-p1[0]);
+  ctx.save(); ctx.translate(p2[0], p2[1]); ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-head, head*0.45); ctx.lineTo(-head, -head*0.45);
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.restore();
+}
+
+function label(x, y, text, color, font, anchor) {
+  ctx.fillStyle = color;
+  ctx.font = font || '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = anchor || 'left';
+  ctx.fillText(text, x, y);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  // force range circle
+  const O = P(0, 0);
+  ctx.strokeStyle = 'rgba(120,140,170,0.35)';
+  ctx.setLineDash([5,5]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(O[0], O[1], 1.5*scale, 0, Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // central axis (b=0)
+  const ax1 = P(-5.5, 0), ax2 = P(4.2, 0);
+  ctx.strokeStyle = 'rgba(150,150,150,0.55)';
+  ctx.setLineDash([6,5]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(ax1[0], ax1[1]); ctx.lineTo(ax2[0], ax2[1]); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // b_max line (grazing)
+  const bMax = 1.5;
+  const g1 = P(-5.5, bMax), g2 = P(4.2, bMax);
+  ctx.strokeStyle = 'rgba(120,140,170,0.25)';
+  ctx.setLineDash([4,6]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(g1[0], g1[1]); ctx.lineTo(g2[0], g2[1]); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // incoming trajectory at current b
+  const pIn = P(-5.5, bVal);
+  const pEnd = P(4.2, bVal);
+  ctx.strokeStyle = '#d04040'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(pIn[0], pIn[1]); ctx.lineTo(pEnd[0], pEnd[1]); ctx.stroke();
+
+  // velocity arrow
+  const pA = P(-4.5, bVal);
+  const pA2 = P(-3.3, bVal);
+  // incoming particle outline
+  ctx.fillStyle = 'rgba(208,64,64,0.18)';
+  ctx.strokeStyle = '#d04040';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(pA[0], pA[1], 17, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  arrow(pA, pA2, '#d04040', 3, 11);
+  label(pA[0]-8, pA[1]-16, 'A', '#d04040', '600 16px "Microsoft YaHei", sans-serif', 'right');
+  label(pA2[0]+8, pA2[1]-8, 'u0', '#d04040');
+
+  // b double arrow from O to (0, b)
+  const pFoot = P(0, bVal);
+  arrow(O, pFoot, '#e08a2e', 3, 10);
+  arrowHeadBack(pFoot, O);
+  const mid = [(O[0]+pFoot[0])/2, (O[1]+pFoot[1])/2];
+  label(mid[0]+14, mid[1], 'b = ' + bVal.toFixed(2), '#e08a2e', '600 17px "Microsoft YaHei", sans-serif');
+
+  // right angle mark
+  ctx.strokeStyle = 'rgba(224,138,46,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(pFoot[0]-12, pFoot[1]-12, 12, 12);
+
+  // O
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(O[0], O[1], 7, 0, Math.PI*2); ctx.fill();
+  label(O[0]+12, O[1]+24, 'O（散射中心 / 质心）', '#222', '600 15px "Microsoft YaHei", sans-serif');
+
+  // labels for reference lines
+  label(g2[0]+8, g2[1], 'b = b_max（擦边）', 'rgba(90,110,140,0.8)', '13px "Microsoft YaHei", sans-serif');
+  label(ax2[0]+8, ax2[1], 'b = 0（正碰）', 'rgba(120,120,120,0.8)', '13px "Microsoft YaHei", sans-serif');
+
+  // text panel
+  const tx = 830;
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 17px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('b 是什么', tx, 120);
+  ctx.fillStyle = '#4a5a70';
+  ctx.font = '14px "Microsoft YaHei", sans-serif';
+  ctx.fillText('入射粒子 A 的轨迹', tx, 158);
+  ctx.fillText('到散射中心 O 的', tx, 182);
+  ctx.fillText('垂直距离。', tx, 206);
+
+  ctx.fillStyle = '#4a5a70';
+  ctx.fillText('b = 0：正碰，偏转最大', tx, 260);
+  ctx.fillText('b 小：瞄得准，偏转大', tx, 284);
+  ctx.fillText('b 大：擦边，偏转小', tx, 308);
+  ctx.fillText('b > b_max：不碰撞', tx, 332);
+
+  ctx.fillStyle = '#2f5fd0';
+  ctx.fillText('b 是"瞄准距离"，', tx, 386);
+  ctx.fillText('不是粒子半径，也不是', tx, 410);
+  ctx.fillText('两粒子间距。', tx, 434);
+
+  ctx.fillStyle = '#8a97a8';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillText('同一束平行入射的粒子，', tx, 490);
+  ctx.fillText('按 b 分布；反应截面就是', tx, 514);
+  ctx.fillText('对 b 的"环面积 × P(b)"积分。', tx, 538);
+}
+
+function arrowHeadBack(pTip, pFrom) {
+  const ang = Math.atan2(pFrom[1]-pTip[1], pFrom[0]-pTip[0]);
+  ctx.save(); ctx.translate(pTip[0], pTip[1]); ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-10, 4.5); ctx.lineTo(-10, -4.5);
+  ctx.closePath(); ctx.fillStyle = '#e08a2e'; ctx.fill(); ctx.restore();
+}
+
+function update() {
+  draw();
+  document.getElementById('bval').textContent = bVal.toFixed(2);
+}
+
+document.getElementById('bslider').addEventListener('input', e => {
+  bVal = parseFloat(e.target.value);
+  update();
+});
+
+update();
+</script>
+</body>
+</html>
+

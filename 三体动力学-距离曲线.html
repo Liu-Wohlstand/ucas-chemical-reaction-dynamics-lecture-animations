@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三体动力学：波浪线是怎么解出来的</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family: "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; color:#1a2a44; font-weight: 600; }
+  .sub { font-size: 13px; color:#6b7a90; margin-bottom: 12px; text-align: center; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width: 100%; }
+  .controls {
+    margin-top: 14px; display:flex; gap:12px; align-items:center; flex-wrap: wrap;
+    background:#fff; padding:10px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:14px; color:#2a3a55;
+  }
+  input[type=range] { width: 160px; accent-color:#2f5fd0; }
+  button {
+    border:none; background:#2f5fd0; color:#fff; padding:7px 14px;
+    border-radius:8px; font-size:14px; cursor:pointer; font-family:inherit;
+  }
+  button:hover { background:#244aa8; }
+  button.ghost { background:#e8edf6; color:#2a3a55; }
+  button.ghost:hover { background:#dbe4f2; }
+  .val { font-variant-numeric: tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>三体动力学：波浪线是怎么“解”出来的</h1>
+<div class="sub">每一帧解一次运动方程，算出三个原子间距 r_AB、r_BC、r_AC，连起来就是波浪线。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <button id="play">暂停</button>
+  <button id="reset" class="ghost">重置</button>
+  <label>b = <span class="val" id="bval">0.6</span></label>
+  <input id="bslider" type="range" min="0" max="2.0" step="0.01" value="0.6">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W * DPR;
+cv.height = H * DPR;
+cv.style.width = W + 'px';
+cv.style.height = H + 'px';
+ctx.scale(DPR, DPR);
+
+// ---------------- physics: 2D three-body with Morse potentials ----------------
+const m = 1.0;
+const D = 1.0, aM = 2.2, r0 = 1.6;
+const dt = 0.002;
+
+let bVal = 0.6;
+let playing = true;
+let time = 0;
+
+let A, B, C;          // positions
+let vA, vB, vC;       // velocities
+let trace = [];       // {t, rAB, rBC, rAC}
+let trailA = [], trailB = [], trailC = [];
+
+function morseForce(r) {
+  const e = Math.exp(-aM * (r - r0));
+  return 2 * D * aM * (1 - e) * e;
+}
+
+// B-C: harmonic spring (vibrates around r0)
+// A-B / A-C: weak short-range repulsion, so A passes by without penetrating
+function pairForce(p1, p2, kind) {
+  const dx = p1[0] - p2[0], dy = p1[1] - p2[1];
+  const r = Math.hypot(dx, dy);
+  if (r < 1e-6) return [0, 0, 0];
+  let f;
+  if (kind === 'spring') {
+    f = -3.0 * (r - r0);
+  } else {
+    f = 12 * 0.003 / Math.pow(r, 13);
+  }
+  return [f * dx / r, f * dy / r, r];
+}
+
+function accel(pos) {
+  const [fxAB, fyAB] = pairForce(pos.A, pos.B, 'rep');
+  const [fxAC, fyAC] = pairForce(pos.A, pos.C, 'rep');
+  const [fxBC, fyBC] = pairForce(pos.B, pos.C, 'spring');
+  // force on A = AB + AC (repulsive from B and C)
+  const axA = (fxAB + fxAC) / m;
+  const ayA = (fyAB + fyAC) / m;
+  // force on B = -AB + BC
+  const axB = (-fxAB + fxBC) / m;
+  const ayB = (-fyAB + fyBC) / m;
+  // force on C = -AC - BC
+  const axC = (-fxAC - fxBC) / m;
+  const ayC = (-fyAC - fyBC) / m;
+  return [[axA, ayA], [axB, ayB], [axC, ayC]];
+}
+
+function reset() {
+  // BC bond along x, slightly stretched so it vibrates
+  B = [-r0 * 0.55, 0];
+  C = [ r0 * 0.55, 0];
+  A = [-7.0, bVal];
+  vA = [1.5, 0];
+  vB = [0, 0.15];
+  vC = [0, -0.15];
+  trace = [];
+  trailA = []; trailB = []; trailC = [];
+  time = 0;
+}
+
+function step() {
+  const pos = { A, B, C };
+  const acc = accel(pos);
+
+  // velocity Verlet
+  vA = [vA[0] + 0.5*dt*acc[0][0], vA[1] + 0.5*dt*acc[0][1]];
+  vB = [vB[0] + 0.5*dt*acc[1][0], vB[1] + 0.5*dt*acc[1][1]];
+  vC = [vC[0] + 0.5*dt*acc[2][0], vC[1] + 0.5*dt*acc[2][1]];
+
+  A = [A[0] + dt*vA[0], A[1] + dt*vA[1]];
+  B = [B[0] + dt*vB[0], B[1] + dt*vB[1]];
+  C = [C[0] + dt*vC[0], C[1] + dt*vC[1]];
+
+  const acc2 = accel({ A, B, C });
+  vA = [vA[0] + 0.5*dt*acc2[0][0], vA[1] + 0.5*dt*acc2[0][1]];
+  vB = [vB[0] + 0.5*dt*acc2[1][0], vB[1] + 0.5*dt*acc2[1][1]];
+  vC = [vC[0] + 0.5*dt*acc2[2][0], vC[1] + 0.5*dt*acc2[2][1]];
+
+  time += dt;
+
+  const rAB = Math.hypot(A[0]-B[0], A[1]-B[1]);
+  const rBC = Math.hypot(B[0]-C[0], B[1]-C[1]);
+  const rAC = Math.hypot(A[0]-C[0], A[1]-C[1]);
+  trace.push({ t: time, rAB, rBC, rAC });
+
+  trailA.push([...A]); trailB.push([...B]); trailC.push([...C]);
+  if (trailA.length > 400) { trailA.shift(); trailB.shift(); trailC.shift(); }
+}
+
+reset();
+
+// ---------------- drawing ----------------
+const scale = 52;
+const cx = 330, cy = 340;
+
+function proj(p) {
+  return [cx + p[0]*scale, cy - p[1]*scale];
+}
+
+function ball(p, color, r, name) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.font = '600 14px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(name, p[0], p[1] + r + 16);
+}
+
+function drawScene() {
+  // trails
+  for (const [tr, col] of [[trailA,'rgba(208,64,64,0.25)'],[trailB,'rgba(43,79,158,0.25)'],[trailC,'rgba(46,157,91,0.25)']]) {
+    if (tr.length < 2) continue;
+    ctx.beginPath();
+    for (let i = 0; i < tr.length; i++) {
+      const p = proj(tr[i]);
+      if (i === 0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+    }
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  const pA = proj(A), pB = proj(B), pC = proj(C);
+
+  // bonds
+  for (const [p1,p2,col] of [[pA,pB,'rgba(208,64,64,0.5)'],[pB,pC,'rgba(43,79,158,0.5)'],[pA,pC,'rgba(150,150,150,0.25)']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(p1[0],p1[1]); ctx.lineTo(p2[0],p2[1]); ctx.stroke();
+  }
+
+  ball(pA, '#d04040', 10, 'A');
+  ball(pB, '#2b4f9e', 10, 'B');
+  ball(pC, '#2e9d5b', 10, 'C');
+}
+
+function drawCurves() {
+  const x0 = 660, y0 = 620, w = 480, h = 460;
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0); ctx.lineTo(x0+w, y0);
+  ctx.moveTo(x0, y0); ctx.lineTo(x0, y0-h);
+  ctx.stroke();
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('r', x0-6, y0-h+4);
+  ctx.textAlign = 'center';
+  ctx.fillText('t', x0+w, y0+16);
+
+  const tMax = 8;
+  const rMax = 5;
+  const series = [
+    ['rAB', '#d04040'],
+    ['rBC', '#2b4f9e'],
+    ['rAC', '#9aa8bb']
+  ];
+  for (const [key, col] of series) {
+    ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    for (const p of trace) {
+      if (p.t > tMax) break;
+      const sx = x0 + (p.t / tMax) * w;
+      const sy = y0 - Math.min(p[key] / rMax, 1) * h;
+      if (!started) { ctx.moveTo(sx, sy); started = true; }
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+  }
+
+  // legend
+  ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  let lx = x0 + 8;
+  for (const [txt, col] of [['A-B','#d04040'],['B-C','#2b4f9e'],['A-C','#9aa8bb']]) {
+    ctx.fillStyle = col;
+    ctx.fillRect(lx, y0-h-24, 14, 3);
+    ctx.fillStyle = col;
+    ctx.fillText(txt, lx+18, y0-h-17);
+    lx += 58;
+  }
+
+  ctx.fillStyle = '#8a97a8';
+  ctx.textAlign = 'right';
+  ctx.fillText('t = ' + time.toFixed(2), x0+w, y0-h-17);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  // step the physics several times per frame
+  if (playing) {
+    for (let i = 0; i < 2; i++) {
+      step();
+      if (time > 8) { playing = false; break; }
+    }
+  }
+
+  drawScene();
+  drawCurves();
+
+  ctx.fillStyle = '#1a2a44';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('每一帧：解一次速度 Verlet → 得到 A、B、C 坐标 → 算 r_AB、r_BC、r_AC', 30, 36);
+  ctx.fillStyle = '#6b7a90';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillText('b = ' + bVal.toFixed(2) + '，Morse 势 D = ' + D + '，a = ' + aM + '，r0 = ' + r0, 30, 58);
+
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+document.getElementById('play').addEventListener('click', e => {
+  playing = !playing;
+  e.target.textContent = playing ? '暂停' : '播放';
+});
+document.getElementById('reset').addEventListener('click', () => {
+  reset();
+  playing = true;
+  document.getElementById('play').textContent = '暂停';
+});
+document.getElementById('bslider').addEventListener('input', e => {
+  bVal = parseFloat(e.target.value);
+  document.getElementById('bval').textContent = bVal.toFixed(2);
+  reset();
+  playing = true;
+  document.getElementById('play').textContent = '暂停';
+});
+</script>
+</body>
+</html>

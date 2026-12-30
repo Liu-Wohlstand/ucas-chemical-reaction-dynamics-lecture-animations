@@ -1,0 +1,176 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F + H2 势能面：等值线 + 早垒（横轴 R_HF）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:16px; }
+  h1 { font-size:19px; margin:0 0 4px; color:#1a2a44; font-weight:600; }
+  .sub { font-size:13px; color:#6b7a90; margin-bottom:10px; text-align:center; max-width:980px; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width:100%; max-height:82vh; height:auto; }
+</style>
+</head>
+<body>
+<h1>F + H<sub>2</sub> → HF + H 势能面：横轴 R<sub>HF</sub>，纵轴 R<sub>HH</sub></h1>
+<div class="sub">随反应进行，R<sub>HF</sub> 变小（横轴向左），R<sub>HH</sub> 变大（纵轴向上）；山口靠近反应物一侧，是早垒。</div>
+<canvas id="cv"></canvas>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 980, H = 680;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W*DPR; cv.height = H*DPR;
+cv.style.width = W+'px'; cv.style.height = H+'px';
+ctx.scale(DPR, DPR);
+
+// LEPS parameters (eV, Angstrom)
+const D_HH = 4.75, re_HH = 0.74, a_HH = 1.94;
+const D_HF = 5.87, re_HF = 0.917, a_HF = 2.2;
+const rho = 0.15;
+
+function morse(r, D, re, a) {
+  const x = Math.exp(-a*(r-re));
+  return D*(x*x - 2*x);
+}
+function V(r1, r2) {
+  // r1 = R_HH, r2 = R_FH
+  const vHH = morse(r1, D_HH, re_HH, a_HH);
+  const vFH1 = morse(r2, D_HF, re_HF, a_HF);
+  const vFH2 = morse(r1+r2, D_HF, re_HF, a_HF);
+  const Q = rho*(vHH+vFH1+vFH2);
+  const J1 = (1-rho)*vFH1, J2 = (1-rho)*vFH2, J3 = (1-rho)*vHH;
+  const root = Math.sqrt(0.5*((J1-J2)**2 + (J2-J3)**2 + (J3-J1)**2));
+  return Q - root;
+}
+
+const x0 = 110, y0 = 600, pw = 560, ph = 480;
+const cmin = 0.45, cmax = 2.6; // both axes
+
+function X(rHF) { return x0 + (rHF-cmin)/(cmax-cmin)*pw; }
+function Y(rHH) { return y0 - (rHH-cmin)/(cmax-cmin)*ph; }
+
+// heat map + contour lines
+const N = 220;
+const Emin = -6.0, Emax = -3.2;
+const levels = [-5.8,-5.6,-5.4,-5.2,-5.0,-4.8,-4.6,-4.4,-4.2,-4.0,-3.8,-3.6];
+
+for (let i = 0; i < N; i++) {
+  const rHF = cmin + (i+0.5)/N*(cmax-cmin);
+  for (let j = 0; j < N; j++) {
+    const rHH = cmin + (j+0.5)/N*(cmax-cmin);
+    const E = V(rHH, rHF);
+    const t = Math.max(0, Math.min(1, (E-Emin)/(Emax-Emin)));
+    const R = Math.round(20 + 235*t);
+    const G = Math.round(40 + 150*t);
+    const B = Math.round(120 + 80*t);
+    ctx.fillStyle = 'rgb('+R+','+G+','+B+')';
+    const px = X(cmin + i/N*(cmax-cmin));
+    const py = Y(cmin + (j+1)/N*(cmax-cmin));
+    ctx.fillRect(px, py, pw/N + 1, ph/N + 1);
+  }
+}
+
+// contour lines
+ctx.fillStyle = 'rgba(15,25,45,0.75)';
+for (let k = 0; k < levels.length; k++) {
+  const lev = levels[k];
+  for (let i = 0; i < N; i += 1) {
+    const rHF = cmin + (i+0.5)/N*(cmax-cmin);
+    for (let j = 0; j < N; j += 1) {
+      const rHH = cmin + (j+0.5)/N*(cmax-cmin);
+      const E = V(rHH, rHF);
+      if (Math.abs(E - lev) < 0.035) {
+        const px = X(rHF), py = Y(rHH);
+        ctx.fillRect(px-0.6, py-0.6, 1.2, 1.2);
+      }
+    }
+  }
+}
+
+// axes
+ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.moveTo(x0, y0); ctx.lineTo(x0+pw, y0);
+ctx.moveTo(x0, y0); ctx.lineTo(x0, y0-ph);
+ctx.stroke();
+
+ctx.fillStyle = '#111';
+ctx.font = '14px "Microsoft YaHei", sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('R_HF (Å)', x0+pw/2, y0+30);
+ctx.textAlign = 'right';
+ctx.fillText('R_HH (Å)', x0-15, y0-ph-8);
+
+ctx.textAlign = 'center';
+for (let v = 0.5; v <= 2.5; v += 0.5) {
+  ctx.fillText(v.toFixed(1), X(v), y0+20);
+}
+ctx.textAlign = 'right';
+for (let v = 0.5; v <= 2.5; v += 0.5) {
+  ctx.fillText(v.toFixed(1), x0-8, Y(v)+5);
+}
+
+// saddle: rHH=0.76, rHF=1.56
+const sx = X(1.56), sy = Y(0.76);
+ctx.fillStyle = '#fff';
+ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI*2); ctx.fill();
+ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+
+ctx.fillStyle = '#fff';
+ctx.font = '600 14px "Microsoft YaHei", sans-serif';
+ctx.textAlign = 'left';
+ctx.fillText('山口（鞍点）= 早垒', sx+12, sy-8);
+ctx.font = '12px "Microsoft YaHei", sans-serif';
+ctx.fillText('R_HH≈0.76，R_HF≈1.56', sx+12, sy+10);
+
+// labels
+ctx.font = '600 14px "Microsoft YaHei", sans-serif';
+ctx.fillStyle = '#fff';
+ctx.fillText('F + H₂', X(2.45), Y(0.74));
+ctx.fillText('HF + H', X(0.92), Y(2.45));
+
+// trajectory: from reactant (rHF large, rHH small) to product (rHF small, rHH large)
+ctx.strokeStyle = '#ffe14d';
+ctx.lineWidth = 2.5;
+ctx.beginPath();
+const pts = [
+  [2.45,0.74],[2.15,0.74],[1.9,0.75],[1.7,0.76],[1.56,0.76],
+  [1.35,0.83],[1.15,0.95],[1.0,1.15],[0.93,1.5],[0.92,1.9],
+  [0.92,2.2],[0.92,2.45]
+];
+for (let i = 0; i < pts.length; i++) {
+  const px = X(pts[i][0]), py = Y(pts[i][1]);
+  if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+}
+ctx.stroke();
+
+// oscillation in product region (R_HF oscillates around 0.917)
+ctx.strokeStyle = '#ffe14d';
+ctx.lineWidth = 2;
+ctx.beginPath();
+for (let i = 0; i <= 80; i++) {
+  const t = i/80;
+  const rHH = 2.0 + 0.5*t;
+  const rHF = 0.917 + 0.1*Math.sin(t*Math.PI*10);
+  const px = X(rHF), py = Y(rHH);
+  if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+}
+ctx.stroke();
+
+// legend
+ctx.fillStyle = '#111';
+ctx.font = '13px "Microsoft YaHei", sans-serif';
+ctx.textAlign = 'left';
+ctx.fillText('黄线：典型轨线；产物区沿 HF 键长振荡（振动激发）', x0, 50);
+ctx.fillStyle = '#555';
+ctx.fillText('黑线：等值线；早垒 = 鞍点靠近反应物一侧（R_HH 几乎没变，R_HF 还很大）', x0, 74);
+ctx.fillText('早垒不是另一个点，它描述的就是鞍点（山口）在反应坐标上的位置', x0, 98);
+</script>
+</body>
+</html>
+

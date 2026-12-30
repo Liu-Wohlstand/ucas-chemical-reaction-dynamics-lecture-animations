@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一级连续反应 A→B→C 的表观活化能</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:linear-gradient(180deg,#f7f8fa,#eef1f5);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:18px; }
+  h1 { font-size:19px; margin:0 0 4px; color:#1a2a44; font-weight:600; }
+  .sub { font-size:13px; color:#6b7a90; margin-bottom:12px; text-align:center; max-width:900px; }
+  canvas { background:#fff; border-radius:14px; box-shadow:0 6px 24px rgba(20,40,80,.10); max-width:100%; }
+  .controls { margin-top:12px; display:flex; gap:16px; align-items:center; flex-wrap:wrap;
+    background:#fff; padding:9px 18px; border-radius:12px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08); font-size:13px; color:#2a3a55; }
+  input[type=range] { width:160px; accent-color:#2f5fd0; }
+  .val { font-variant-numeric:tabular-nums; color:#1a2a44; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>一级连续反应 A→B→C 的表观活化能</h1>
+<div class="sub">k<sub>eff</sub> = k<sub>1</sub>k<sub>2</sub>/(k<sub>1</sub>+k<sub>2</sub>)，E<sub>a,app</sub> = (k<sub>1</sub>E<sub>a2</sub> + k<sub>2</sub>E<sub>a1</sub>)/(k<sub>1</sub>+k<sub>2</sub>)；慢步骤控制表观活化能。</div>
+<canvas id="cv"></canvas>
+<div class="controls">
+  <label>E<sub>a1</sub> = <span class="val" id="e1val">50</span> kJ/mol</label>
+  <input id="e1slider" type="range" min="20" max="120" step="5" value="50">
+  <label>E<sub>a2</sub> = <span class="val" id="e2val">80</span> kJ/mol</label>
+  <input id="e2slider" type="range" min="20" max="120" step="5" value="80">
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1000, H = 600;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+cv.width = W*DPR; cv.height = H*DPR;
+cv.style.width = W+'px'; cv.style.height = H+'px';
+ctx.scale(DPR, DPR);
+
+let Ea1 = 50, Ea2 = 80; // kJ/mol
+const R = 8.314e-3;     // kJ/mol/K
+const A1 = 1e11, A2 = 1.37e14; // s^-1, chosen so crossover ~500 K for 50/80
+
+const Tmin = 300, Tmax = 1500;
+const Emin = 20, Emax = 130;
+
+const x0 = 110, y0 = 500, w = 760, h = 380;
+
+function X(T) { return x0 + (T - Tmin)/(Tmax-Tmin)*w; }
+function Y(E) { return y0 - (E - Emin)/(Emax-Emin)*h; }
+
+function k(T, A, Ea) { return A*Math.exp(-Ea/(R*T)); }
+
+function Eapp(T) {
+  const k1 = k(T, A1, Ea1), k2 = k(T, A2, Ea2);
+  return (k1*Ea2 + k2*Ea1)/(k1+k2);
+}
+
+function draw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  // axes
+  ctx.strokeStyle = '#c8d0dc'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0); ctx.lineTo(x0+w, y0);
+  ctx.moveTo(x0, y0); ctx.lineTo(x0, y0-h);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7a889c';
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  for (let T = 300; T <= 1500; T += 200) {
+    const px = X(T);
+    ctx.fillText(T, px, y0+18);
+    ctx.strokeStyle = 'rgba(200,208,220,0.3)';
+    ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y0-h); ctx.stroke();
+  }
+  ctx.fillText('T / K', x0+w/2, y0+40);
+
+  ctx.textAlign = 'right';
+  for (let E = 20; E <= 130; E += 10) {
+    const py = Y(E);
+    ctx.fillText(E, x0-8, py+4);
+    ctx.strokeStyle = 'rgba(200,208,220,0.3)';
+    ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x0+w, py); ctx.stroke();
+  }
+  ctx.fillText('Ea,app / (kJ/mol)', x0-12, y0-h-16);
+
+  // asymptotes
+  ctx.strokeStyle = 'rgba(47,95,208,0.5)'; ctx.setLineDash([6,5]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x0, Y(Ea1)); ctx.lineTo(x0+w, Y(Ea1)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0, Y(Ea2)); ctx.lineTo(x0+w, Y(Ea2)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // curve
+  ctx.strokeStyle = '#d04040'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i <= 300; i++) {
+    const T = Tmin + (Tmax-Tmin)*i/300;
+    const E = Eapp(T);
+    const px = X(T), py = Y(E);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // labels
+  ctx.fillStyle = '#2f5fd0'; ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Ea1 = ' + Ea1 + '（高温极限）', x0+w-220, Y(Ea1)-8);
+  ctx.fillText('Ea2 = ' + Ea2 + '（低温极限）', x0+w-220, Y(Ea2)+18);
+
+  ctx.fillStyle = '#d04040'; ctx.font = '14px "Microsoft YaHei", sans-serif';
+  ctx.fillText('Ea,app(T) 连续反应', x0+20, y0-h+20);
+
+  ctx.fillStyle = '#6b7a90'; ctx.font = '12px "Microsoft YaHei", sans-serif';
+  ctx.fillText('慢的步骤决定表观活化能', x0+20, y0-h+42);
+}
+
+draw();
+
+document.getElementById('e1slider').addEventListener('input', e => {
+  Ea1 = parseFloat(e.target.value);
+  document.getElementById('e1val').textContent = Ea1;
+  draw();
+});
+document.getElementById('e2slider').addEventListener('input', e => {
+  Ea2 = parseFloat(e.target.value);
+  document.getElementById('e2val').textContent = Ea2;
+  draw();
+});
+</script>
+</body>
+</html>
