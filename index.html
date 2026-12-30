@@ -2,18 +2,257 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>中国科学院大学（国科大）化学反应动力学 - HTML 讲解动画</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中国科学院大学（国科大）化学反应动力学——HTML 交互式讲解动画</title>
+<meta name="description" content="中国科学院大学（国科大）化学反应动力学课程 HTML 交互式讲解动画：反应速率、势能面、RRKM、Marcus 电子转移、飞秒过渡态光谱、酶催化、对峙反应等。">
+<meta name="keywords" content="化学反应动力学,国科大,中国科学院大学,UCAS,化学动力学,势能面,反应速率,RRKM,Marcus,飞秒过渡态光谱,酶催化,对峙反应,平行反应,连续反应,刚球碰撞,Jacobi坐标,碰撞参数,约化质量">
+<style>
+  :root{
+    --bg:#0b1220;
+    --card:rgba(255,255,255,.06);
+    --border:rgba(255,255,255,.12);
+    --text:#e8eefc;
+    --muted:#9fb0cc;
+    --accent:#6ea8ff;
+    --accent2:#b388ff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(110,168,255,.25), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(179,136,255,.18), transparent 55%),
+      linear-gradient(180deg,#0b1220,#0f1a2e 60%,#0b1220);
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:56px 22px 80px}
+  header h1{
+    font-size:clamp(24px,4vw,40px);
+    line-height:1.3;margin:0 0 10px;font-weight:800;
+    background:linear-gradient(90deg,#8fc0ff,#c9a6ff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  header .sub{color:var(--muted);font-size:15px;line-height:1.8;max-width:900px}
+  .keywords{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+  .keywords span{
+    font-size:12px;color:#cfe0ff;background:rgba(110,168,255,.13);
+    border:1px solid rgba(110,168,255,.28);padding:5px 11px;border-radius:999px;
+  }
+  h2{
+    font-size:20px;margin:48px 0 16px;padding-left:12px;
+    border-left:4px solid var(--accent);font-weight:700;
+  }
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+  a.card{
+    display:flex;flex-direction:column;gap:8px;text-decoration:none;
+    padding:18px 18px 16px;border-radius:16px;
+    background:var(--card);border:1px solid var(--border);
+    backdrop-filter:blur(6px);
+    transition:transform .16s ease, border-color .16s ease, background .16s ease;
+  }
+  a.card:hover{
+    transform:translateY(-3px);
+    border-color:rgba(110,168,255,.6);
+    background:rgba(110,168,255,.09);
+  }
+  .tag{font-size:11px;color:var(--accent);letter-spacing:.04em}
+  .card h3{font-size:16px;margin:0;color:#f2f6ff;font-weight:700}
+  .card p{font-size:13px;color:var(--muted);line-height:1.7;margin:0;flex:1}
+  .go{font-size:12px;color:var(--accent2);margin-top:4px}
+  footer{
+    margin-top:56px;padding-top:20px;border-top:1px solid var(--border);
+    color:var(--muted);font-size:13px;line-height:1.8;
+  }
+</style>
 </head>
 <body>
-<h1>中国科学院大学（国科大）化学反应动力学——HTML 交互式讲解动画</h1>
-<p>关键词：化学反应动力学、国科大、中国科学院大学、UCAS、势能面、RRKM、Marcus、酶催化</p>
-<ul>
-  <li><a href="F%2BH2势能面-早垒.html">F + H₂ 势能面与早垒</a></li>
-  <li><a href="变分过渡态-CVT.html">变分过渡态理论（CVT）</a></li>
-  <li><a href="对峙反应-讲解动画.html">对峙反应</a></li>
-  <li><a href="连续vs平行-表观活化能.html">连续与平行反应的表观活化能</a></li>
-  <li><a href="连续反应-lnk-1T.html">连续反应 ln k–1/T</a></li>
-  <li><a href="平行vs连续-lnk-1T.html">平行 vs 连续 ln k–1/T</a></li>
-</ul>
+<div class="wrap">
+  <header>
+    <h1>中国科学院大学（国科大）化学反应动力学<br>HTML 交互式讲解动画</h1>
+    <div class="sub">
+      本页面收录《化学反应动力学》课程学习中整理的 25 个 HTML 交互动画，覆盖碰撞理论、势能面与反应坐标、RRK/RRKM 单分子理论、Marcus 电子转移、飞秒过渡态光谱 FTS、酶催化与抑制、对峙反应等。点击卡片即可打开，全部离线可用。
+    </div>
+    <div class="keywords">
+      <span>化学反应动力学</span><span>国科大</span><span>中国科学院大学</span>
+      <span>UCAS</span><span>势能面</span><span>RRKM</span><span>Marcus 理论</span>
+      <span>飞秒过渡态光谱</span><span>酶催化</span><span>对峙反应</span>
+      <span>碰撞参数</span><span>约化质量</span><span>米氏方程</span>
+    </div>
+  </header>
+  <h2>一、碰撞与散射：从两体到三体</h2>
+  <div class="grid">
+    <a class="card" href="约化粒子-讲解动画.html">
+      <span class="tag">基础</span>
+      <h3>约化粒子：两体问题怎么化成单体</h3>
+      <p>实验室系与质心系、相对坐标 r、约化质量 μ 的由来。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="散射动画-整合版.html">
+      <span class="tag">散射</span>
+      <h3>散射动画整合版</h3>
+      <p>刚球/软球/真实势对比、碰撞参数 b、质量比 μ、质心系/实验室系切换。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="散射动画-整合版-手机.html">
+      <span class="tag">散射 · 手机</span>
+      <h3>散射动画整合版（手机适配）</h3>
+      <p>手机竖屏适配版本，内容与整合版一致。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="碰撞参数b-示意图.html">
+      <span class="tag">散射</span>
+      <h3>碰撞参数 b 的物理含义</h3>
+      <p>瞄准距离、b=0 正碰、b=bmax 擦边，以及粒子轮廓。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="起始态-示意图.html">
+      <span class="tag">散射</span>
+      <h3>起始态的选择：b、φ、θ_C</h3>
+      <p>Z 轴沿初始相对速度，BC 质心在原点，Q1~Q6 的几何来源。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="三体反应-讲解动画.html">
+      <span class="tag">三体</span>
+      <h3>三体反应：从轨线到反应截面</h3>
+      <p>一条轨线 → 统计 P(b) → σ_R → 速率常数的完整链条。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="三体动力学-距离曲线.html">
+      <span class="tag">三体</span>
+      <h3>三体动力学：距离曲线怎么来的</h3>
+      <p>数值积分三体运动方程，实时画 r_AB、r_BC、r_AC 的波浪线。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+  </div>
+  <h2>二、碰撞类型与能量分配</h2>
+  <div class="grid">
+    <a class="card" href="碰撞类型-动画.html">
+      <span class="tag">碰撞</span>
+      <h3>弹性 / 非弹性 / 反应性碰撞</h3>
+      <p>调 E、b、θ_C 切换三种碰撞类型，看能量如何分配。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="碰撞类型-距离曲线.html">
+      <span class="tag">碰撞</span>
+      <h3>三种碰撞 + 距离曲线</h3>
+      <p>三种碰撞类型对应的 r_AB、r_BC、r_AC 随时间变化曲线。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="F%2BH2势能面-早垒.html">
+      <span class="tag">势能面</span>
+      <h3>F + H₂ 势能面：早垒与山口</h3>
+      <p>横轴 R_HF、纵轴 R_HH，标出鞍点（早垒）、反应物/产物区与典型轨线。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+  </div>
+  <h2>三、速率常数与温度依赖</h2>
+  <div class="grid">
+    <a class="card" href="连续反应-表观活化能.html">
+      <span class="tag">连续反应</span>
+      <h3>连续反应 A→B→C 的表观活化能</h3>
+      <p>Ea,app 随温度变化的 S 形曲线，以及高温/低温极限。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="连续vs平行-表观活化能.html">
+      <span class="tag">对比</span>
+      <h3>连续 vs 平行：表观活化能对比</h3>
+      <p>Ea,app(T) 对比，可调 Ea1、Ea2、A1、A2。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="连续反应-lnk-1T.html">
+      <span class="tag">Arrhenius</span>
+      <h3>连续反应 ln k–1/T 曲线</h3>
+      <p>总包曲线向下凹（连续反应），可切换直线情形。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="平行vs连续-lnk-1T.html">
+      <span class="tag">Arrhenius</span>
+      <h3>平行（上凹）vs 连续（下凹）</h3>
+      <p>同一张图上对比 k_par=k1+k2 与 k_con=k1k2/(k1+k2)。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="对峙反应-讲解动画.html">
+      <span class="tag">对峙反应</span>
+      <h3>对峙反应 A ⇌ B：宏观与微观</h3>
+      <p>浓度曲线 + 粒子随机翻转，可点“微扰”并调整动画速度。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="酸碱催化-两步作图.html">
+      <span class="tag">酸碱催化</span>
+      <h3>两步作图：r–c 与 k′–c</h3>
+      <p>先由 r–[A] 得斜率 k′，再由 k′–[H₃O⁺]/[HA] 得 k_H⁺、k_HA。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+  </div>
+  <h2>四、单分子反应理论与验证</h2>
+  <div class="grid">
+    <a class="card" href="L-H-1ku-1P-对比图.html">
+      <span class="tag">L-H / RRK / RRKM</span>
+      <h3>1/k_u–1/P 对比图</h3>
+      <p>Lindemann、Hinshelwood、RRK、RRKM、实验五条线对比。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="RRK-能量分布-三种情形.html">
+      <span class="tag">RRK</span>
+      <h3>RRK：能量分布 n(ε) 的三种情形</h3>
+      <p>无反应、低压离解、高压离解，展示高能端“耗尽”与 Boltzmann 平衡。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="RRKM理论-讲解动画.html">
+      <span class="tag">RRKM</span>
+      <h3>RRKM：k(E)=N‡/(hρ)</h3>
+      <p>量子态计数的阶梯与 RRK 经典近似对比。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="RRKM-数值-1ku-1P.html">
+      <span class="tag">RRKM 数值</span>
+      <h3>RRKM 数值计算：1/k_u–1/[M]</h3>
+      <p>离散能级求和，s、E0、kBT 可调，展示压力依赖。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="变分过渡态-CVT.html">
+      <span class="tag">变分 TST</span>
+      <h3>变分过渡态理论（CVT）</h3>
+      <p>让分隔面沿反应坐标移动，寻找自由能瓶颈 s*。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+  </div>
+  <h2>五、电子转移与飞秒动力学</h2>
+  <div class="grid">
+    <a class="card" href="Marcus-抛物线-讲解.html">
+      <span class="tag">Marcus</span>
+      <h3>Marcus 理论：两条抛物线与反转区</h3>
+      <p>λ、ΔG⁰、ΔG‡ 的关系，拖动滑块观察正常区/反转区。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="飞秒过渡态光谱-FTS.html">
+      <span class="tag">FTS</span>
+      <h3>飞秒过渡态光谱（FTS）</h3>
+      <p>V–R 势能曲线、波包运动、λ₂*/λ₂∞ 探测信号的时间对应。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+  </div>
+  <h2>六、其他动力学模型</h2>
+  <div class="grid">
+    <a class="card" href="Lotka-Volterra捕食者猎物.html">
+      <span class="tag">生态动力学</span>
+      <h3>Lotka–Volterra 捕食者-猎物模型</h3>
+      <p>相图闭合轨道与时间序列，参数可调。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+    <a class="card" href="抑制类型-Lineweaver-Burk.html">
+      <span class="tag">酶抑制</span>
+      <h3>Lineweaver–Burk 交互图</h3>
+      <p>竞争性/非竞争性/未竞争性/混合型抑制的直线变化。</p>
+      <span class="go">打开动画 →</span>
+    </a>
+  </div>
+  <footer>
+    课程：中国科学院大学（UCAS）《化学反应动力学》<br>
+    说明：本页所有动画均为单文件 HTML，离线可打开；如遇 GitHub Pages 更新延迟，请稍等片刻或强制刷新。
+  </footer>
+</div>
 </body>
 </html>
